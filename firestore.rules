@@ -1,0 +1,29 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /artifacts/{appId}/public/data {
+
+      match /users/{id} {
+        allow read: if request.auth != null;
+        allow create: if request.auth != null
+          && request.resource.data.keys().hasOnly(['username','salt','pinHash','createdAt'])
+          && id == request.resource.data.username.lower();
+        // hanya untuk migrasi akun lama (belum punya pinHash)
+        allow update: if request.auth != null && !('pinHash' in resource.data);
+        allow delete: if false;
+      }
+
+      match /leaderboard/{id} {
+        allow read: if request.auth != null;
+        allow create, update: if request.auth != null
+          && request.resource.data.keys().hasOnly(['username','time','level','date'])
+          && request.resource.data.level in ['easy','medium','hard']
+          && request.resource.data.time is int
+          && request.resource.data.time >= 1 && request.resource.data.time <= 999
+          && id == request.resource.data.level + '_' + request.resource.data.username.lower()
+          && (resource == null || request.resource.data.time < resource.data.time);
+        allow delete: if false;
+      }
+    }
+  }
+}
