@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Minesweeper HD Retro</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&family=Press+Start+2P&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#c0c0c0;--light:#fff;--shadow:#808080;--dark:#404040;--cell:34px}
+body{font-family:'Inter',sans-serif;background:radial-gradient(circle at center,#2b5876,#4e4376);color:#000;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overflow-x:hidden;min-height:100vh}
+.font-pixel{font-family:'Press Start 2P',cursive}
+.font-digital{font-family:'Share Tech Mono',monospace}
+.hd-window{background:var(--bg);border-radius:4px;padding:2px;box-shadow:inset 2px 2px 0 rgba(255,255,255,.8),inset -2px -2px 0 rgba(0,0,0,.5),8px 10px 25px rgba(0,0,0,.6)}
+.hd-titlebar{background:linear-gradient(90deg,#000080,#1084d0);color:#fff;font-weight:700;padding:6px 12px;display:flex;justify-content:space-between;align-items:center;border-radius:2px;text-shadow:1px 1px 0 #000}
+.hd-button{background:var(--bg);box-shadow:inset 2px 2px 0 rgba(255,255,255,.9),inset -2px -2px 0 rgba(0,0,0,.6);border:1px solid var(--dark);padding:8px 16px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;border-radius:2px;font-weight:700}
+.hd-button:active,.hd-button.active-toggle{box-shadow:inset 3px 3px 5px rgba(0,0,0,.5),inset -1px -1px 0 rgba(255,255,255,.5);background:#a9a9a9}
+.hd-button.active-toggle{background:#ffcccc;color:#b91c1c;border-color:#b91c1c}
+.hd-button:disabled{opacity:.6;cursor:wait}
+.hd-input{background:#fff;border:2px solid;border-color:var(--shadow) var(--light) var(--light) var(--shadow);padding:8px 12px;outline:none;font-size:1rem;width:100%;box-shadow:inset 2px 2px 4px rgba(0,0,0,.1)}
+.hd-input:focus{border-color:#1084d0}
+.mine-grid{display:inline-grid;gap:0;border:4px solid;border-color:var(--shadow) var(--light) var(--light) var(--shadow);background:var(--shadow);touch-action:pan-x pan-y}
+.grid-wrapper{width:100%;overflow:auto;-webkit-overflow-scrolling:touch;background:#909090;padding:4px;box-shadow:inset 3px 3px 6px rgba(0,0,0,.4);text-align:center}
+.cell{width:var(--cell);height:var(--cell);display:flex;align-items:center;justify-content:center;font-size:1.4rem;font-weight:900;cursor:pointer;box-sizing:border-box;background:var(--bg)}
+.cell-hidden{box-shadow:inset 3px 3px 0 rgba(255,255,255,.7),inset -3px -3px 0 rgba(0,0,0,.4);border:1px solid #a0a0a0}
+.cell-revealed{border-right:1px solid var(--shadow);border-bottom:1px solid var(--shadow);border-top:1px dotted rgba(0,0,0,.1);border-left:1px dotted rgba(0,0,0,.1);background:#d4d4d4;text-shadow:1px 1px 0 rgba(255,255,255,.8)}
+.cell-mine{background:#ff4444}
+.cell-wrong{background:#fecaca}
+.digital-display{background:#050505;color:#ff2a2a;font-family:'Share Tech Mono',monospace;padding:4px 8px;border:2px solid;border-color:var(--shadow) rgba(255,255,255,.5) rgba(255,255,255,.5) var(--shadow);font-size:2rem;width:80px;text-align:center;line-height:1;text-shadow:0 0 4px #ff2a2a}
+::-webkit-scrollbar{width:12px;height:12px}
+::-webkit-scrollbar-track{background:#dfdfdf}
+::-webkit-scrollbar-thumb{background:var(--bg);box-shadow:inset 2px 2px 0 #fff,inset -2px -2px 0 rgba(0,0,0,.4);border:1px solid #777}
+.screen{display:none}
+.screen.active{display:flex;animation:fadeIn .3s ease-out}
+@keyframes fadeIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@media(max-width:640px){:root{--cell:30px}.digital-display{font-size:1.5rem;width:65px}.hd-button{padding:6px 12px;font-size:.9rem}}
+</style>
+</head>
+<body class="flex items-center justify-center p-2 md:p-6 relative">
+<div class="fixed inset-0 pointer-events-none opacity-20" style="background-image:linear-gradient(#fff 1px,transparent 1px),linear-gradient(90deg,#fff 1px,transparent 1px);background-size:40px 40px"></div>
+
+<!-- HOME -->
+<div id="screen-home" class="screen active flex-col items-center justify-center gap-8 w-full max-w-3xl z-10 relative">
+  <h1 class="font-pixel text-3xl md:text-5xl text-white text-center drop-shadow-[4px_6px_0_rgba(0,0,0,0.6)] tracking-widest leading-relaxed">MINESWEEPER<br><span class="text-yellow-400 text-xl md:text-3xl">HD REMASTER</span></h1>
+  <div class="flex flex-col sm:flex-row gap-4">
+    <button onclick="app.navigate('login')" class="hd-button text-xl px-12 py-4">🎮 PLAY GAME</button>
+    <button onclick="app.navigate('leaderboard')" class="hd-button text-xl px-12 py-4">🏆 LEADERBOARD</button>
+  </div>
+</div>
+
+<!-- LOGIN -->
+<div id="screen-login" class="screen flex-col items-center justify-center w-full max-w-md z-10">
+  <div class="hd-window w-full">
+    <div class="hd-titlebar font-pixel text-[10px] md:text-xs"><span>SYSTEM LOGIN</span><button onclick="app.navigate('home')" class="hd-button px-2 py-1 text-black">X</button></div>
+    <div class="p-6 md:p-8 flex flex-col gap-5">
+      <h2 class="font-pixel text-lg text-gray-800 text-center">PLAYER LOGIN</h2>
+      <div><label class="block text-sm font-bold text-gray-700 mb-1">NAMA PENGGUNA</label>
+        <input type="text" id="login-username" maxlength="20" autocomplete="username" class="hd-input" placeholder="Masukkan Nama" onkeydown="if(event.key==='Enter')app.doLogin()"></div>
+      <div><label class="block text-sm font-bold text-gray-700 mb-1">PIN / PASSWORD</label>
+        <input type="password" id="login-pin" autocomplete="current-password" class="hd-input" placeholder="PIN kamu" onkeydown="if(event.key==='Enter')app.doLogin()"></div>
+      <button onclick="app.doLogin()" id="btn-login" class="hd-button text-xl mt-2 w-full">LOGIN</button>
+      <div class="text-center"><button onclick="app.navigate('register')" class="text-blue-800 font-bold hover:text-blue-600">Belum punya akun? Buat Baru</button></div>
+    </div>
+  </div>
+</div>
+
+<!-- REGISTER -->
+<div id="screen-register" class="screen flex-col items-center justify-center w-full max-w-md z-10">
+  <div class="hd-window w-full">
+    <div class="hd-titlebar font-pixel text-[10px] md:text-xs"><span>NEW REGISTRATION</span><button onclick="app.navigate('home')" class="hd-button px-2 py-1 text-black">X</button></div>
+    <div class="p-6 md:p-8 flex flex-col gap-5">
+      <h2 class="font-pixel text-lg text-gray-800 text-center">BUAT AKUN BARU</h2>
+      <div><label class="block text-sm font-bold text-gray-700 mb-1">NAMA UNIK</label>
+        <input type="text" id="reg-username" maxlength="20" autocomplete="username" class="hd-input" placeholder="3-20 huruf/angka/_" onkeydown="if(event.key==='Enter')app.doRegister()"></div>
+      <div><label class="block text-sm font-bold text-gray-700 mb-1">PIN / PASSWORD BARU</label>
+        <input type="password" id="reg-pin" autocomplete="new-password" class="hd-input" placeholder="Minimal 4 karakter" onkeydown="if(event.key==='Enter')app.doRegister()"></div>
+      <button onclick="app.doRegister()" id="btn-register" class="hd-button text-xl mt-2 w-full">SIMPAN &amp; MAIN</button>
+      <div class="text-center"><button onclick="app.navigate('login')" class="text-blue-800 font-bold hover:text-blue-600">Sudah punya akun? Login</button></div>
+    </div>
+  </div>
+</div>
+
+<!-- GAME -->
+<div id="screen-game" class="screen flex-col items-center justify-center w-full max-w-5xl z-10">
+  <div class="hd-window w-full flex flex-col">
+    <div class="hd-titlebar font-pixel text-[10px] md:text-xs">
+      <span>Minesweeper HD <span id="player-name-display" class="text-yellow-300 ml-2"></span></span>
+      <div class="flex gap-1 md:gap-2">
+        <button onclick="app.navigate('leaderboard')" class="hd-button px-2 py-1 text-black text-xs">Leaderboard</button>
+        <button onclick="app.logout()" class="hd-button px-2 py-1 text-black text-xs">Logout</button>
+      </div>
+    </div>
+    <div class="p-3 md:p-5 bg-gray-200 flex flex-col gap-4">
+      <div class="flex flex-wrap justify-between items-center gap-3 p-3 bg-[#c0c0c0] border border-gray-400 rounded">
+        <div class="flex items-center gap-2 w-full sm:w-auto">
+          <label class="font-bold text-gray-800">LEVEL:</label>
+          <select id="game-difficulty" onchange="app.game.initBoard()" class="hd-input py-1 w-full sm:w-auto font-bold cursor-pointer">
+            <option value="easy">Easy (9x9, 10 Bom)</option>
+            <option value="medium">Medium (16x16, 40 Bom)</option>
+            <option value="hard">Hard (30x16, 99 Bom)</option>
+          </select>
+        </div>
+        <button id="btn-mode" onclick="app.game.toggleMode()" class="hd-button w-full sm:w-auto gap-2"><span id="btn-mode-icon" class="text-lg">⛏️</span><span id="btn-mode-text">Mode: Gali</span></button>
+      </div>
+      <div class="flex justify-between items-center p-3 border-4 border-t-gray-500 border-l-gray-500 border-b-white border-r-white bg-[#c0c0c0]">
+        <div id="mines-left" class="digital-display">000</div>
+        <button id="face-btn" onclick="app.game.initBoard()" class="hd-button text-3xl w-14 h-14 md:w-16 md:h-16">🙂</button>
+        <div id="timer" class="digital-display">000</div>
+      </div>
+      <div class="grid-wrapper rounded"><div id="board" class="mine-grid"></div></div>
+      <p class="text-xs text-gray-600 text-center">Klik kanan / tekan lama = bendera. Klik angka yang bendera di sekitarnya sudah pas = buka tetangga (chord).</p>
+    </div>
+  </div>
+</div>
+
+<!-- LEADERBOARD -->
+<div id="screen-leaderboard" class="screen flex-col items-center justify-center w-full max-w-2xl z-10">
+  <div class="hd-window w-full">
+    <div class="hd-titlebar font-pixel text-[10px] md:text-xs"><span>GLOBAL LEADERBOARD</span><button onclick="app.back()" class="hd-button px-2 py-1 text-black">X</button></div>
+    <div class="p-4 md:p-6 bg-gray-200">
+      <div class="flex flex-col sm:flex-row justify-between items-center mb-4 gap-3">
+        <h2 class="font-pixel text-lg text-gray-800">TOP PLAYERS</h2>
+        <select id="leaderboard-filter" onchange="app.loadLeaderboard()" class="hd-input w-full sm:w-48 text-sm font-bold py-1">
+          <option value="easy">Level: Easy</option><option value="medium">Level: Medium</option><option value="hard">Level: Hard</option>
+        </select>
+      </div>
+      <div class="bg-white border-2 border-gray-400 h-[50vh] max-h-[400px] overflow-y-auto rounded-sm">
+        <table class="w-full text-left border-collapse">
+          <thead class="bg-[#e0e0e0] sticky top-0 border-b-2 border-gray-400 font-bold">
+            <tr><th class="p-3 border-r border-gray-300 w-16 text-center">NO</th><th class="p-3 border-r border-gray-300">NAMA PEMAIN</th><th class="p-3 text-center w-32">WAKTU (s)</th></tr>
+          </thead>
+          <tbody id="leaderboard-body" class="font-medium"></tbody>
+        </table>
+      </div>
+      <div class="mt-5 flex justify-center"><button onclick="app.back()" class="hd-button text-lg px-10 py-3">KEMBALI</button></div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL -->
+<div id="custom-modal" class="hidden fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
+  <div class="hd-window max-w-sm w-full">
+    <div class="hd-titlebar font-pixel text-xs"><span id="modal-title">Pesan Sistem</span><button onclick="app.closeModal()" class="hd-button px-2 py-0 text-black">X</button></div>
+    <div class="p-6 md:p-8 bg-gray-200 text-center flex flex-col items-center gap-6">
+      <p id="modal-msg" class="text-base md:text-lg font-bold text-gray-800 whitespace-pre-line"></p>
+      <button onclick="app.closeModal()" class="hd-button px-10 py-2">OK</button>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+import { getFirestore, doc, getDoc, setDoc, updateDoc, collection, getDocs, query, where, limit } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+const appId = typeof __app_id !== 'undefined' ? __app_id : 'minesweeper-hd-v2';
+const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {
+  apiKey: "AIzaSyBkTSixYTUHaRVRW0FjE3OErCly4Nz2TNU",
+  authDomain: "arsip-lunexxone.firebaseapp.com",
+  projectId: "arsip-lunexxone",
+  storageBucket: "arsip-lunexxone.firebasestorage.app",
+  messagingSenderId: "992906152881",
+  appId: "1:992906152881:web:789a19ff16ad8b60f98b90"
+};
+const state = { currentUser: null, isAuthReady: false };
+const $ = id => document.getElementById(id);
+const USER_RE = /^[A-Za-z0-9_]{3,20}$/;
+let db, auth;
+
+try { const a = initializeApp(firebaseConfig); auth = getAuth(a); db = getFirestore(a); }
+catch (e) { console.error("Firebase init failed:", e); }
+
+const usersCol = () => ['artifacts', appId, 'public', 'data', 'users'];
+const lbCol = () => ['artifacts', appId, 'public', 'data', 'leaderboard'];
+
+async function initAuth() {
+  try {
+    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) await signInWithCustomToken(auth, __initial_auth_token);
+    else await signInAnonymously(auth);
+    state.isAuthReady = true;
+  } catch (e) { console.error(e); app.showAlert("Gagal terhubung ke server database (Auth Error)."); }
+}
+
+// ---- Keamanan: hash PIN + escape HTML ----
+function randomSalt() { return [...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2, '0')).join(''); }
+async function hashPin(pin, salt) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(salt + ':' + pin));
+  return [...new Uint8Array(buf)].map(x => x.toString(16).padStart(2, '0')).join('');
+}
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+window.app = {
+  state,
+  navigate(id) {
+    document.querySelectorAll('.screen').forEach(el => el.classList.remove('active'));
+    $(`screen-${id}`).classList.add('active');
+    if (id === 'game') {
+      if (!app.game.isInitialized) app.game.initBoard();
+      $('player-name-display').innerText = state.currentUser ? `[ ${state.currentUser} ]` : '';
+    } else if (id === 'leaderboard') app.loadLeaderboard();
+  },
+  back() { app.navigate(state.currentUser ? 'game' : 'home'); },
+  showAlert(msg, title = "Informasi") {
+    $('modal-title').innerText = title; $('modal-msg').innerText = msg; $('custom-modal').classList.remove('hidden');
+  },
+  closeModal() { $('custom-modal').classList.add('hidden'); },
+
+  async doLogin() {
+    if (!state.isAuthReady || !auth.currentUser) return app.showAlert("Sistem belum siap. Tunggu sebentar.");
+    const btn = $('btn-login');
+    const user = $('login-username').value.trim();
+    const pin = $('login-pin').value.trim();
+    if (!user || !pin) return app.showAlert("Harap isi Nama dan PIN.");
+    if (!USER_RE.test(user)) return app.showAlert("Nama atau PIN salah.");
+    btn.innerText = "MEMPROSES..."; btn.disabled = true;
+    try {
+      const ref = doc(db, ...usersCol(), user.toLowerCase());
+      const snap = await getDoc(ref);
+      if (!snap.exists()) return app.showAlert("Akun tidak ditemukan. Silakan buat akun baru.");
+      const d = snap.data();
+      let ok = false;
+      if (d.pinHash) ok = (await hashPin(pin, d.salt)) === d.pinHash;
+      else if (d.pin !== undefined && d.pin === pin) { // migrasi akun lama (PIN polos)
+        ok = true;
+        const salt = randomSalt();
+        await updateDoc(ref, { salt, pinHash: await hashPin(pin, salt), pin: null });
+      }
+      if (!ok) return app.showAlert("PIN yang Anda masukkan salah!");
+      state.currentUser = d.username || user;
+      $('login-username').value = ''; $('login-pin').value = '';
+      app.navigate('game');
+    } catch (e) { console.error(e); app.showAlert("Terjadi kesalahan komunikasi dengan server."); }
+    finally { btn.innerText = "LOGIN"; btn.disabled = false; }
+  },
+
+  async doRegister() {
+    if (!state.isAuthReady || !auth.currentUser) return app.showAlert("Sistem belum siap. Tunggu sebentar.");
+    const btn = $('btn-register');
+    const user = $('reg-username').value.trim();
+    const pin = $('reg-pin').value.trim();
+    if (!USER_RE.test(user)) return app.showAlert("Nama harus 3-20 karakter: huruf, angka, atau underscore (_).");
+    if (pin.length < 4) return app.showAlert("PIN minimal 4 karakter.");
+    btn.innerText = "MENYIMPAN..."; btn.disabled = true;
+    try {
+      const ref = doc(db, ...usersCol(), user.toLowerCase());
+      if ((await getDoc(ref)).exists()) return app.showAlert("Maaf, nama pengguna sudah terpakai. Pilih nama lain.");
+      const salt = randomSalt();
+      await setDoc(ref, { username: user, salt, pinHash: await hashPin(pin, salt), createdAt: new Date().toISOString() });
+      state.currentUser = user;
+      $('reg-username').value = ''; $('reg-pin').value = '';
+      app.navigate('game');
+      app.showAlert(`Selamat datang, ${user}!`, "Registrasi Sukses");
+    } catch (e) { console.error(e); app.showAlert("Terjadi kesalahan sistem saat menyimpan akun."); }
+    finally { btn.innerText = "SIMPAN & MAIN"; btn.disabled = false; }
+  },
+
+  logout() { state.currentUser = null; app.game.stopTimer(); app.game.isInitialized = false; app.navigate('home'); },
+
+  async loadLeaderboard() {
+    const tbody = $('leaderboard-body');
+    tbody.innerHTML = '<tr><td colspan="3" class="p-6 text-center text-gray-500 font-bold animate-pulse">Sinkronisasi data server...</td></tr>';
+    if (!state.isAuthReady || !auth.currentUser) return;
+    const level = $('leaderboard-filter').value;
+    try {
+      const snap = await getDocs(query(collection(db, ...lbCol()), where('level', '==', level), limit(500)));
+      const best = new Map(); // skor terbaik per pemain
+      snap.forEach(d => {
+        const s = d.data(); const k = String(s.username).toLowerCase();
+        if (typeof s.time === 'number' && (!best.has(k) || s.time < best.get(k).time)) best.set(k, s);
+      });
+      const scores = [...best.values()].sort((a, b) => a.time - b.time).slice(0, 50);
+      if (!scores.length) { tbody.innerHTML = '<tr><td colspan="3" class="p-6 text-center text-gray-600 font-bold">Belum ada skor di level ini.</td></tr>'; return; }
+      const medal = ['🥇 1', '🥈 2', '🥉 3'];
+      tbody.innerHTML = scores.map((s, i) => `
+        <tr class="border-b border-gray-300 hover:bg-gray-100">
+          <td class="p-3 border-r border-gray-300 text-center font-bold ${i < 3 ? 'text-yellow-600' : 'text-gray-600'}">${medal[i] || i + 1}</td>
+          <td class="p-3 border-r border-gray-300 truncate max-w-[150px] font-bold text-gray-800">${esc(s.username)}</td>
+          <td class="p-3 text-center font-digital text-lg text-blue-800">${Number(s.time)}</td>
+        </tr>`).join('');
+    } catch (e) {
+      console.error(e);
+      tbody.innerHTML = '<tr><td colspan="3" class="p-6 text-center text-red-600 font-bold">Gagal memuat data. Periksa koneksi internet.</td></tr>';
+    }
+  },
+
+  game: {
+    isInitialized: false,
+    config: { easy: { r: 9, c: 9, m: 10 }, medium: { r: 16, c: 16, m: 40 }, hard: { r: 16, c: 30, m: 99 } },
+    boardData: [], totalMines: 0, flagsPlaced: 0, timeElapsed: 0, timerInterval: null,
+    isGameOver: false, isFirstClick: true, isFlagMode: false, cellsRevealed: 0, currentLevel: 'easy',
+
+    toggleMode() {
+      const g = app.game; g.isFlagMode = !g.isFlagMode;
+      $('btn-mode').classList.toggle('active-toggle', g.isFlagMode);
+      $('btn-mode-text').innerText = g.isFlagMode ? 'Mode: Bendera' : 'Mode: Gali';
+      $('btn-mode-icon').innerText = g.isFlagMode ? '🚩' : '⛏️';
+    },
+
+    initBoard() {
+      const g = app.game;
+      g.isInitialized = true;
+      g.currentLevel = $('game-difficulty').value;
+      const conf = g.config[g.currentLevel];
+      Object.assign(g, { totalMines: conf.m, flagsPlaced: 0, timeElapsed: 0, isGameOver: false, isFirstClick: true, cellsRevealed: 0, boardData: [] });
+      g.stopTimer(); g.updateUI();
+      $('face-btn').innerText = '🙂';
+      const boardEl = $('board');
+      boardEl.innerHTML = '';
+      boardEl.style.gridTemplateColumns = `repeat(${conf.c}, var(--cell))`;
+      const face = e => { if (!g.isGameOver) $('face-btn').innerText = e; };
+
+      for (let r = 0; r < conf.r; r++) {
+        const row = [];
+        for (let c = 0; c < conf.c; c++) {
+          row.push({ isMine: false, isRevealed: false, isFlagged: false, neighbors: 0 });
+          const el = document.createElement('div');
+          el.id = `cell-${r}-${c}`; el.className = 'cell cell-hidden';
+          let timer = null, longFired = false;
+          el.addEventListener('pointerdown', e => {
+            longFired = false;
+            if (!g.boardData[r][c].isRevealed) face('😮');
+            if (e.pointerType === 'touch') {
+              timer = setTimeout(() => { longFired = true; g.toggleFlag(r, c); if (navigator.vibrate) navigator.vibrate(30); }, 400);
+            }
+          });
+          const clear = () => { clearTimeout(timer); face('🙂'); };
+          el.addEventListener('pointercancel', clear);
+          el.addEventListener('pointerleave', clear);
+          el.addEventListener('pointerup', e => {
+            clear();
+            if (longFired) { longFired = false; return; }
+            if (e.button === 0) g.handleClick(r, c);
+          });
+          el.addEventListener('contextmenu', e => { e.preventDefault(); });
+          el.addEventListener('mousedown', e => { if (e.button === 2) g.toggleFlag(r, c); });
+          boardEl.appendChild(el);
+        }
+        g.boardData.push(row);
+      }
+    },
+
+    inBounds(r, c) { const conf = app.game.config[app.game.currentLevel]; return r >= 0 && r < conf.r && c >= 0 && c < conf.c; },
+    neighborsOf(r, c) {
+      const out = [];
+      for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++)
+        if ((i || j) && app.game.inBounds(r + i, c + j)) out.push([r + i, c + j]);
+      return out;
+    },
+
+    handleClick(r, c) {
+      const g = app.game;
+      if (g.isGameOver) return;
+      const cell = g.boardData[r][c];
+      if (cell.isRevealed) { g.chord(r, c); return; }
+      if (g.isFlagMode) { g.toggleFlag(r, c); return; }
+      if (cell.isFlagged) return;
+      if (g.isFirstClick) {
+        g.isFirstClick = false;
+        g.placeMines(r, c); g.calcNeighbors(); g.startTimer();
+      }
+      g.reveal(r, c);
+      g.checkWin();
+    },
+
+    // Chord: klik angka yang jumlah benderanya pas -> buka semua tetangga tanpa bendera
+    chord(r, c) {
+      const g = app.game, cell = g.boardData[r][c];
+      if (!cell.isRevealed || cell.neighbors === 0) return;
+      const ns = g.neighborsOf(r, c);
+      if (ns.filter(([a, b]) => g.boardData[a][b].isFlagged).length !== cell.neighbors) return;
+      for (const [a, b] of ns) { if (g.isGameOver) break; g.reveal(a, b); }
+      g.checkWin();
+    },
+
+    toggleFlag(r, c) {
+      const g = app.game;
+      if (g.isGameOver) return;
+      const cell = g.boardData[r][c];
+      if (cell.isRevealed) return;
+      const el = $(`cell-${r}-${c}`);
+      if (!cell.isFlagged) {
+        if (g.flagsPlaced >= g.totalMines) return;
+        cell.isFlagged = true; g.flagsPlaced++;
+        el.innerHTML = '<span class="text-xl md:text-2xl">🚩</span>';
+      } else {
+        cell.isFlagged = false; g.flagsPlaced--; el.innerHTML = '';
+      }
+      g.updateUI();
+    },
+
+    // Flood fill iteratif (tanpa rekursi)
+    reveal(r0, c0) {
+      const g = app.game, stack = [[r0, c0]];
+      while (stack.length && !g.isGameOver) {
+        const [r, c] = stack.pop(), cell = g.boardData[r][c];
+        if (cell.isRevealed || cell.isFlagged) continue;
+        cell.isRevealed = true; g.cellsRevealed++;
+        const el = $(`cell-${r}-${c}`);
+        el.classList.replace('cell-hidden', 'cell-revealed');
+        if (cell.isMine) {
+          el.classList.add('cell-mine');
+          el.innerHTML = '<span class="text-2xl">💣</span>';
+          g.triggerGameOver(false); return;
+        }
+        if (cell.neighbors > 0) el.innerHTML = `<span style="color:${g.getHDColor(cell.neighbors)}">${cell.neighbors}</span>`;
+        else for (const [a, b] of g.neighborsOf(r, c)) if (!g.boardData[a][b].isRevealed) stack.push([a, b]);
+      }
+    },
+
+    placeMines(fr, fc) {
+      const g = app.game, conf = g.config[g.currentLevel];
+      const dense = conf.m >= conf.r * conf.c - 9;
+      let placed = 0;
+      while (placed < g.totalMines) {
+        const r = Math.floor(Math.random() * conf.r), c = Math.floor(Math.random() * conf.c);
+        const safe = dense ? (r === fr && c === fc) : (Math.abs(r - fr) <= 1 && Math.abs(c - fc) <= 1);
+        if (!g.boardData[r][c].isMine && !safe) { g.boardData[r][c].isMine = true; placed++; }
+      }
+    },
+
+    calcNeighbors() {
+      const g = app.game, conf = g.config[g.currentLevel];
+      for (let r = 0; r < conf.r; r++) for (let c = 0; c < conf.c; c++)
+        if (!g.boardData[r][c].isMine) g.boardData[r][c].neighbors = g.neighborsOf(r, c).filter(([a, b]) => g.boardData[a][b].isMine).length;
+    },
+
+    checkWin() {
+      const g = app.game, conf = g.config[g.currentLevel];
+      if (!g.isGameOver && g.cellsRevealed === conf.r * conf.c - g.totalMines) g.triggerGameOver(true);
+    },
+
+    async triggerGameOver(isWin) {
+      const g = app.game;
+      g.isGameOver = true; g.stopTimer();
+      const conf = g.config[g.currentLevel];
+      for (let r = 0; r < conf.r; r++) for (let c = 0; c < conf.c; c++) {
+        const cell = g.boardData[r][c], el = $(`cell-${r}-${c}`);
+        if (cell.isMine && !cell.isFlagged) {
+          if (isWin) el.innerHTML = '<span class="text-xl md:text-2xl">🚩</span>';
+          else if (!el.classList.contains('cell-mine')) {
+            el.classList.replace('cell-hidden', 'cell-revealed');
+            el.innerHTML = '<span class="text-xl md:text-2xl text-gray-800">💣</span>';
+          }
+        } else if (!cell.isMine && cell.isFlagged) {
+          el.innerHTML = '<span class="text-xl md:text-2xl">❌</span>'; el.classList.add('cell-wrong');
+        }
+      }
+      if (!isWin) {
+        $('face-btn').innerText = '😵';
+        app.showAlert("KABOOM!\nAnda menginjak ranjau.", "💀 GAME OVER");
+        return;
+      }
+      $('face-btn').innerText = '😎';
+      g.flagsPlaced = g.totalMines; g.updateUI();
+      const time = g.timeElapsed, level = g.currentLevel;
+      app.showAlert(`MISI SELESAI!\nWaktu Anda: ${time} detik.\n\nMenyimpan skor...`, "🎉 MENANG!");
+      if (!state.currentUser || !auth.currentUser) return;
+      try {
+        // Satu dokumen per pemain per level, hanya ditimpa jika waktu lebih baik
+        const ref = doc(db, ...lbCol(), `${level}_${state.currentUser.toLowerCase()}`);
+        const old = await getDoc(ref);
+        let msg;
+        if (!old.exists() || time < old.data().time) {
+          await setDoc(ref, { username: state.currentUser, time, level, date: new Date().toISOString() });
+          msg = old.exists() ? "Rekor pribadi baru! Skor tersimpan." : "Skor tersimpan di leaderboard.";
+        } else msg = `Skor tersimpan. Rekor terbaikmu masih ${old.data().time} detik.`;
+        app.showAlert(`MISI SELESAI!\nWaktu Anda: ${time} detik.\n\n${msg}`, "🎉 MENANG!");
+      } catch (e) {
+        console.error(e);
+        app.showAlert(`MISI SELESAI!\nWaktu Anda: ${time} detik.\n\nGagal menyimpan skor ke server.`, "🎉 MENANG!");
+      }
+    },
+
+    startTimer() {
+      const g = app.game; g.stopTimer(); g.timeElapsed = 0;
+      g.timerInterval = setInterval(() => { g.timeElapsed = Math.min(999, g.timeElapsed + 1); g.updateUI(); }, 1000);
+    },
+    stopTimer() { clearInterval(app.game.timerInterval); },
+
+    updateUI() {
+      const g = app.game;
+      const left = Math.max(-99, g.totalMines - g.flagsPlaced);
+      $('mines-left').innerText = left >= 0 ? String(left).padStart(3, '0') : '-' + String(-left).padStart(2, '0');
+      $('timer').innerText = String(g.timeElapsed).padStart(3, '0');
+    },
+
+    getHDColor(n) { return ['', '#0000FF', '#008000', '#FF0000', '#000080', '#800000', '#008080', '#000000', '#808080'][n] || ''; }
+  }
+};
+
+initAuth();
+</script>
+</body>
+</html>
