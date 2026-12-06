@@ -21,7 +21,7 @@ body{font-family:'Inter',sans-serif;background:radial-gradient(circle at center,
 .hd-input:focus{border-color:#1084d0}
 .mine-grid{display:inline-grid;gap:0;border:4px solid;border-color:var(--shadow) var(--light) var(--light) var(--shadow);background:var(--shadow);touch-action:pan-x pan-y}
 .grid-wrapper{width:100%;overflow:auto;-webkit-overflow-scrolling:touch;background:#909090;padding:4px;box-shadow:inset 3px 3px 6px rgba(0,0,0,.4);text-align:center}
-.cell{width:var(--cell);height:var(--cell);display:flex;align-items:center;justify-content:center;font-size:1.4rem;font-weight:900;cursor:pointer;box-sizing:border-box;background:var(--bg)}
+.cell{width:var(--cell);height:var(--cell);display:flex;align-items:center;justify-content:center;font-size:calc(var(--cell)*.6);font-weight:900;cursor:pointer;box-sizing:border-box;background:var(--bg)}
 .cell-hidden{box-shadow:inset 3px 3px 0 rgba(255,255,255,.7),inset -3px -3px 0 rgba(0,0,0,.4);border:1px solid #a0a0a0}
 .cell-revealed{border-right:1px solid var(--shadow);border-bottom:1px solid var(--shadow);border-top:1px dotted rgba(0,0,0,.1);border-left:1px dotted rgba(0,0,0,.1);background:#d4d4d4;text-shadow:1px 1px 0 rgba(255,255,255,.8)}
 .cell-mine{background:#ff4444}
@@ -33,7 +33,14 @@ body{font-family:'Inter',sans-serif;background:radial-gradient(circle at center,
 .screen{display:none}
 .screen.active{display:flex;animation:fadeIn .3s ease-out}
 @keyframes fadeIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
-@media(max-width:640px){:root{--cell:30px}.digital-display{font-size:1.5rem;width:65px}.hd-button{padding:6px 12px;font-size:.9rem}}
+@media(max-width:640px){.digital-display{font-size:1.5rem;width:65px}.hd-button{padding:6px 12px;font-size:.9rem}}
+.cell span{font-size:inherit!important;line-height:1}
+.cell.sel{outline:3px solid #f59e0b;outline-offset:-3px;z-index:2}
+#cell-menu{position:fixed;z-index:60;display:none;gap:8px;padding:8px;background:#c0c0c0;border:2px solid;border-color:#fff #404040 #404040 #fff;box-shadow:4px 6px 14px rgba(0,0,0,.5);border-radius:4px}
+#cell-menu.show{display:flex;animation:fadeIn .12s ease-out}
+#cell-menu button{width:68px;height:68px;flex-direction:column;gap:2px;font-size:.75rem;padding:0}
+#cell-menu button span{font-size:1.9rem;line-height:1}
+#cell-menu button:disabled{opacity:.35;cursor:not-allowed}
 </style>
 </head>
 <body class="flex items-center justify-center p-2 md:p-6 relative">
@@ -90,7 +97,7 @@ body{font-family:'Inter',sans-serif;background:radial-gradient(circle at center,
         <button onclick="app.logout()" class="hd-button px-2 py-1 text-black text-xs">Logout</button>
       </div>
     </div>
-    <div class="p-3 md:p-5 bg-gray-200 flex flex-col gap-4">
+    <div class="p-2 md:p-5 bg-gray-200 flex flex-col gap-3 md:gap-4">
       <div class="flex flex-wrap justify-between items-center gap-3 p-3 bg-[#c0c0c0] border border-gray-400 rounded">
         <div class="flex items-center gap-2 w-full sm:w-auto">
           <label class="font-bold text-gray-800">LEVEL:</label>
@@ -100,7 +107,6 @@ body{font-family:'Inter',sans-serif;background:radial-gradient(circle at center,
             <option value="hard">Hard (30x16, 99 Bom)</option>
           </select>
         </div>
-        <button id="btn-mode" onclick="app.game.toggleMode()" class="hd-button w-full sm:w-auto gap-2"><span id="btn-mode-icon" class="text-lg">⛏️</span><span id="btn-mode-text">Mode: Gali</span></button>
       </div>
       <div class="flex justify-between items-center p-3 border-4 border-t-gray-500 border-l-gray-500 border-b-white border-r-white bg-[#c0c0c0]">
         <div id="mines-left" class="digital-display">000</div>
@@ -108,7 +114,7 @@ body{font-family:'Inter',sans-serif;background:radial-gradient(circle at center,
         <div id="timer" class="digital-display">000</div>
       </div>
       <div class="grid-wrapper rounded"><div id="board" class="mine-grid"></div></div>
-      <p class="text-xs text-gray-600 text-center">Klik kanan / tekan lama = bendera. Klik angka yang bendera di sekitarnya sudah pas = buka tetangga (chord).</p>
+      <p class="text-xs text-gray-600 text-center">HP: ketuk kotak, lalu pilih ⛏️ Gali atau 🚩 Bendera. Komputer: klik kiri = gali, klik kanan = bendera. Ketuk/klik angka yang benderanya sudah pas = buka tetangganya.</p>
     </div>
   </div>
 </div>
@@ -135,6 +141,12 @@ body{font-family:'Inter',sans-serif;background:radial-gradient(circle at center,
       <div class="mt-5 flex justify-center"><button onclick="app.back()" class="hd-button text-lg px-10 py-3">KEMBALI</button></div>
     </div>
   </div>
+</div>
+
+<!-- MENU PILIH AKSI -->
+<div id="cell-menu">
+  <button id="menu-dig" class="hd-button"><span>⛏️</span>Gali</button>
+  <button id="menu-flag" class="hd-button"><span>🚩</span><b id="menu-flag-text">Bendera</b></button>
 </div>
 
 <!-- MODAL -->
@@ -254,7 +266,7 @@ window.app = {
     finally { btn.innerText = "SIMPAN & MAIN"; btn.disabled = false; }
   },
 
-  logout() { state.currentUser = null; app.game.stopTimer(); app.game.isInitialized = false; app.navigate('home'); },
+  logout() { state.currentUser = null; app.game.closeMenu(); app.game.stopTimer(); app.game.isInitialized = false; app.navigate('home'); },
 
   async loadLeaderboard() {
     const tbody = $('leaderboard-body');
@@ -287,13 +299,35 @@ window.app = {
     isInitialized: false,
     config: { easy: { r: 9, c: 9, m: 10 }, medium: { r: 16, c: 16, m: 40 }, hard: { r: 16, c: 30, m: 99 } },
     boardData: [], totalMines: 0, flagsPlaced: 0, timeElapsed: 0, timerInterval: null,
-    isGameOver: false, isFirstClick: true, isFlagMode: false, cellsRevealed: 0, currentLevel: 'easy',
+    isGameOver: false, isFirstClick: true, cellsRevealed: 0, currentLevel: 'easy', menuCell: null,
 
-    toggleMode() {
-      const g = app.game; g.isFlagMode = !g.isFlagMode;
-      $('btn-mode').classList.toggle('active-toggle', g.isFlagMode);
-      $('btn-mode-text').innerText = g.isFlagMode ? 'Mode: Bendera' : 'Mode: Gali';
-      $('btn-mode-icon').innerText = g.isFlagMode ? '🚩' : '⛏️';
+    // Ukuran kotak menyesuaikan lebar layar (min 28px, maks 56px); jika tidak muat, papan bisa digeser
+    fitCells() {
+      const g = app.game, conf = g.config[g.currentLevel], wrap = document.querySelector('.grid-wrapper');
+      if (!wrap.clientWidth) return;
+      const size = Math.max(28, Math.min(56, Math.floor((wrap.clientWidth - 16) / conf.c)));
+      $('board').style.setProperty('--cell', size + 'px');
+    },
+
+    // Menu kecil (⛏️ / 🚩) yang muncul di dekat kotak yang diketuk
+    openMenu(r, c) {
+      const g = app.game, cell = g.boardData[r][c];
+      g.closeMenu();
+      g.menuCell = [r, c];
+      const el = $(`cell-${r}-${c}`); el.classList.add('sel');
+      $('menu-dig').disabled = cell.isFlagged;
+      $('menu-flag-text').innerText = cell.isFlagged ? 'Cabut' : 'Bendera';
+      $('menu-flag').disabled = !cell.isFlagged && g.flagsPlaced >= g.totalMines;
+      const m = $('cell-menu'); m.classList.add('show');
+      const b = el.getBoundingClientRect(), mw = m.offsetWidth, mh = m.offsetHeight;
+      const left = Math.max(6, Math.min(b.left + b.width / 2 - mw / 2, innerWidth - mw - 6));
+      let top = b.top - mh - 8; if (top < 6) top = b.bottom + 8;
+      m.style.left = left + 'px'; m.style.top = top + 'px';
+    },
+    closeMenu() {
+      const g = app.game;
+      if (g.menuCell) { const e = $(`cell-${g.menuCell[0]}-${g.menuCell[1]}`); if (e) e.classList.remove('sel'); }
+      g.menuCell = null; $('cell-menu').classList.remove('show');
     },
 
     initBoard() {
@@ -307,6 +341,7 @@ window.app = {
       const boardEl = $('board');
       boardEl.innerHTML = '';
       boardEl.style.gridTemplateColumns = `repeat(${conf.c}, var(--cell))`;
+      g.closeMenu(); g.fitCells();
       const face = e => { if (!g.isGameOver) $('face-btn').innerText = e; };
 
       for (let r = 0; r < conf.r; r++) {
@@ -315,22 +350,11 @@ window.app = {
           row.push({ isMine: false, isRevealed: false, isFlagged: false, neighbors: 0 });
           const el = document.createElement('div');
           el.id = `cell-${r}-${c}`; el.className = 'cell cell-hidden';
-          let timer = null, longFired = false;
-          el.addEventListener('pointerdown', e => {
-            longFired = false;
-            if (!g.boardData[r][c].isRevealed) face('😮');
-            if (e.pointerType === 'touch') {
-              timer = setTimeout(() => { longFired = true; g.toggleFlag(r, c); if (navigator.vibrate) navigator.vibrate(30); }, 400);
-            }
-          });
-          const clear = () => { clearTimeout(timer); face('🙂'); };
+          el.addEventListener('pointerdown', () => { if (!g.boardData[r][c].isRevealed) face('😮'); });
+          const clear = () => face('🙂');
           el.addEventListener('pointercancel', clear);
           el.addEventListener('pointerleave', clear);
-          el.addEventListener('pointerup', e => {
-            clear();
-            if (longFired) { longFired = false; return; }
-            if (e.button === 0) g.handleClick(r, c);
-          });
+          el.addEventListener('pointerup', e => { clear(); if (e.button === 0) g.handleClick(r, c, e.pointerType); });
           el.addEventListener('contextmenu', e => { e.preventDefault(); });
           el.addEventListener('mousedown', e => { if (e.button === 2) g.toggleFlag(r, c); });
           boardEl.appendChild(el);
@@ -347,13 +371,23 @@ window.app = {
       return out;
     },
 
-    handleClick(r, c) {
+    handleClick(r, c, pointerType) {
+      const g = app.game;
+      if (g.isGameOver) return;
+      if (g.boardData[r][c].isRevealed) { g.closeMenu(); g.chord(r, c); return; }
+      if (pointerType === 'touch' || pointerType === 'pen') { // layar sentuh: tampilkan pilihan ⛏️ / 🚩
+        const mc = g.menuCell;
+        if (mc && mc[0] === r && mc[1] === c) g.closeMenu(); else g.openMenu(r, c);
+        return;
+      }
+      g.dig(r, c); // mouse: klik kiri = gali
+    },
+
+    dig(r, c) {
       const g = app.game;
       if (g.isGameOver) return;
       const cell = g.boardData[r][c];
-      if (cell.isRevealed) { g.chord(r, c); return; }
-      if (g.isFlagMode) { g.toggleFlag(r, c); return; }
-      if (cell.isFlagged) return;
+      if (cell.isRevealed || cell.isFlagged) return;
       if (g.isFirstClick) {
         g.isFirstClick = false;
         g.placeMines(r, c); g.calcNeighbors(); g.startTimer();
@@ -431,7 +465,7 @@ window.app = {
 
     async triggerGameOver(isWin) {
       const g = app.game;
-      g.isGameOver = true; g.stopTimer();
+      g.isGameOver = true; g.stopTimer(); g.closeMenu();
       const conf = g.config[g.currentLevel];
       for (let r = 0; r < conf.r; r++) for (let c = 0; c < conf.c; c++) {
         const cell = g.boardData[r][c], el = $(`cell-${r}-${c}`);
@@ -487,6 +521,12 @@ window.app = {
     getHDColor(n) { return ['', '#0000FF', '#008000', '#FF0000', '#000080', '#800000', '#008080', '#000000', '#808080'][n] || ''; }
   }
 };
+
+$('menu-dig').addEventListener('click', () => { const g = app.game, mc = g.menuCell; g.closeMenu(); if (mc) g.dig(mc[0], mc[1]); });
+$('menu-flag').addEventListener('click', () => { const g = app.game, mc = g.menuCell; g.closeMenu(); if (mc) g.toggleFlag(mc[0], mc[1]); });
+document.addEventListener('pointerdown', e => { if (!e.target.closest('#cell-menu') && !e.target.closest('.cell')) app.game.closeMenu(); });
+document.querySelector('.grid-wrapper').addEventListener('scroll', () => app.game.closeMenu());
+window.addEventListener('resize', () => { app.game.closeMenu(); if (app.game.isInitialized) app.game.fitCells(); });
 
 initAuth();
 </script>
