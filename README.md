@@ -8,7 +8,8 @@ Game Minesweeper bergaya retro HD yang berjalan di browser, lengkap dengan akun 
 
 - 3 level: Easy (9x9, 10 bom), Medium (16x16, 40 bom), Hard (30x16, 99 bom)
 - Klik pertama selalu aman
-- Mode Gali / Bendera untuk layar sentuh, plus tekan lama untuk memasang bendera di HP
+- Di HP: ketuk kotak lalu pilih ⛏️ Gali atau 🚩 Bendera dari menu kecil yang muncul
+- Ukuran kotak menyesuaikan lebar layar, jadi nyaman di HP
 - Chord: klik angka yang benderanya sudah pas untuk membuka semua tetangganya
 - Registrasi dan login dengan PIN (di-hash SHA-256 + salt)
 - Leaderboard global per level, menampilkan skor terbaik tiap pemain
@@ -18,8 +19,8 @@ Game Minesweeper bergaya retro HD yang berjalan di browser, lengkap dengan akun 
 
 | Aksi | Desktop | HP |
 |---|---|---|
-| Buka kotak | Klik kiri | Ketuk |
-| Pasang/lepas bendera | Klik kanan | Tekan lama, atau pakai tombol Mode |
+| Buka kotak | Klik kiri | Ketuk kotak, pilih ⛏️ Gali |
+| Pasang/lepas bendera | Klik kanan | Ketuk kotak, pilih 🚩 Bendera / Cabut |
 | Chord | Klik angka yang sudah dikelilingi bendera pas | Ketuk angkanya |
 
 ## Struktur repo
