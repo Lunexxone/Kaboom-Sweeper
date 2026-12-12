@@ -118,7 +118,7 @@ body{overscroll-behavior-y:contain}
   <button onclick="app.menuGo('daily')"><span class="ic">📅</span>Tantangan Harian</button>
   <button onclick="app.menuGo('weekly')"><span class="ic">🏆</span>Tantangan Mingguan</button>
   <button onclick="app.menuGo('soon')"><span class="ic">🧩</span>Teka-Teki</button>
-  <button onclick="app.menuGo('soon')"><span class="ic">🎓</span>Belajar</button>
+  <button onclick="app.menuGo('learn')"><span class="ic">🎓</span>Belajar</button>
   <button onclick="app.menuGo('board')"><span class="ic">👥</span>Papan Peringkat</button>
   <button id="drawer-install" style="display:none" onclick="app.installApp()"><span class="ic">📲</span>Pasang di Android</button>
   <div class="sep"></div>
@@ -185,6 +185,7 @@ body{overscroll-behavior-y:contain}
     </div>
     <button onclick="app.startGame('free')" class="hd-button primary w-full">Mulai Permainan</button>
   </div>
+  <button class="cc-row" onclick="app.navigate('learn')"><span class="ic">🎓</span><span>Belajar<small id="dash-learn-st"></small></span></button>
   <button class="cc-row" onclick="app.startGame('daily')"><span class="ic">📅</span><span>Tantangan Harian<small id="dash-daily-st"></small></span></button>
   <button class="cc-row" onclick="app.startGame('weekly')"><span class="ic">🏆</span><span>Tantangan Mingguan<small id="dash-weekly-st"></small></span></button>
   <button class="cc-row" onclick="app.navigate('duel')"><span class="ic">🤝</span><span>Duel dengan Teman<small>Offline, tanpa internet</small></span></button>
@@ -197,6 +198,23 @@ body{overscroll-behavior-y:contain}
     </div>
   </div>
   <div class="cc-card"><h2 class="cc-title">Statistik</h2><div id="dash-stats" class="grid grid-cols-3 gap-2 text-center"></div></div>
+</div>
+
+<!-- BELAJAR -->
+<div id="screen-learn" class="screen flex-col items-center w-full max-w-lg z-10">
+  <div class="hd-window w-full">
+    <div class="hd-titlebar font-pixel text-xs md:text-sm"><span id="learn-title">BELAJAR</span><button onclick="app.learnBack()" class="hd-button px-2 py-1 text-black">X</button></div>
+    <div class="p-4 md:p-6 bg-gray-200 flex flex-col gap-3">
+      <div id="learn-list" class="flex flex-col gap-3"></div>
+      <div id="learn-play" class="hidden flex flex-col gap-3">
+        <p id="learn-text" class="text-sm font-semibold text-gray-800"></p>
+        <div class="grid-wrapper rounded"><div id="lesson-board" class="mine-grid"></div></div>
+        <div class="grid grid-cols-2 gap-2"><button id="tool-dig" onclick="app.learnTool('dig')" class="hd-button">⛏️ Gali</button><button id="tool-flag" onclick="app.learnTool('flag')" class="hd-button">🚩 Bendera</button></div>
+        <div id="learn-msg" class="text-sm font-bold" style="min-height:2.6rem"></div>
+        <div class="grid grid-cols-2 gap-2"><button onclick="app.learnHint()" class="hd-button">💡 Petunjuk</button><button id="learn-next" onclick="app.learnNext()" class="hd-button primary hidden" style="font-size:1rem;padding:10px">Lanjut ▶</button></div>
+      </div>
+    </div>
+  </div>
 </div>
 
 <!-- DUEL OFFLINE -->
@@ -222,25 +240,10 @@ body{overscroll-behavior-y:contain}
 <!-- GAME -->
 <div id="screen-game" class="screen flex-col items-center justify-center w-full max-w-6xl z-10">
   <div class="hd-window w-full flex flex-col">
-    <div class="hd-titlebar font-pixel text-xs md:text-sm">
-      <span>Kaboom Sweeper <span id="player-name-display" class="text-yellow-300 ml-2"></span><span id="mode-badge" class="text-orange-300"></span></span>
-      <div class="flex gap-1 md:gap-2">
-        <button onclick="app.game.stopTimer();app.navigate('dash')" class="hd-button px-2 py-1 text-black text-xs">Beranda</button>
-        <button onclick="app.navigate('leaderboard')" class="hd-button px-2 py-1 text-black text-xs">Leaderboard</button>
-        <button onclick="app.logout()" class="hd-button px-2 py-1 text-black text-xs">Logout</button>
-      </div>
-    </div>
+    <span id="player-name-display" class="hidden"></span><span id="mode-badge" class="hidden"></span>
     <div class="p-2 md:p-5 bg-gray-200 flex flex-col gap-3 md:gap-4">
-      <div class="flex flex-wrap justify-between items-center gap-3 p-3 bg-[#c0c0c0] border border-gray-400 rounded">
-        <div class="flex items-center gap-2 w-full sm:w-auto">
-          <label class="font-bold text-gray-800">LEVEL:</label>
-          <select id="game-difficulty" onchange="app.game.mode='free';app.game.initBoard()" class="hd-input py-1 w-full sm:w-auto font-bold cursor-pointer">
-            <option value="easy">Easy (9x9, 10 Bom)</option>
-            <option value="medium">Medium (16x16, 40 Bom)</option>
-            <option value="hard">Hard (30x16, 99 Bom)</option>
-          </select>
-        </div>
-      </div>
+      <select id="game-difficulty" class="hidden"><option value="easy"></option><option value="medium"></option><option value="hard"></option></select>
+      <div id="mode-line" class="text-center font-pixel text-xs md:text-sm text-gray-700"></div>
       <div class="flex justify-between items-center p-3 border-4 border-t-gray-500 border-l-gray-500 border-b-white border-r-white bg-[#c0c0c0]">
         <div id="mines-left" class="digital-display">000</div>
         <button id="face-btn" onclick="app.game.initBoard()" class="hd-button text-4xl w-16 h-16 md:w-20 md:h-20">🙂</button>
@@ -450,10 +453,35 @@ function confetti() {
   setTimeout(() => box.remove(), 5500);
 }
 
+// ---- Mode belajar: pelajaran interaktif (M = ranjau tersembunyi, F = ranjau berbendera, S = aman tertutup, . = terbuka) ----
+const LESSONS = [
+  { title: 'Membaca angka', sub: 'Satu kotak tertutup', tool: 'flag', rows: ['....', '..M.', '....', '....'],
+    text: 'Angka menunjukkan jumlah ranjau di 8 kotak di sekelilingnya. Angka 1 di dekat kotak tertutup ini hanya punya SATU kotak tertutup, jadi kotak itu pasti ranjau. Pilih 🚩 lalu ketuk kotaknya.',
+    hint: 'Lihat angka 1 di sekitar kotak tertutup. Tidak ada kotak tertutup lain di dekatnya.',
+    done: 'Betul! Jika jumlah kotak tertutup di sekitar angka sama dengan angkanya, semuanya pasti ranjau.' },
+  { title: 'Angka terpenuhi', sub: 'Sisanya aman', tool: 'dig', rows: ['....', 'F.S.', '.SS.'],
+    text: 'Angka 1 di tengah sudah punya 1 bendera di sampingnya. Artinya semua kotak tertutup lain di sekitarnya AMAN. Pilih ⛏️ lalu gali ketiga kotak tertutup.',
+    hint: 'Angka 1 sudah terpenuhi oleh bendera, jadi kotak tertutup lainnya tidak mungkin ranjau.',
+    done: 'Betul! Angka yang sudah dipenuhi bendera membuat kotak tertutup lain di sekitarnya aman.' },
+  { title: 'Angka 2', sub: 'Dua kotak, dua ranjau', tool: 'flag', rows: ['....', '..M.', '..M.', '....'],
+    text: 'Angka 2 di sudut kiri atas kotak tertutup punya tepat DUA kotak tertutup di sekitarnya. Berarti keduanya ranjau. Pasang 🚩 di kedua kotak.',
+    hint: 'Hitung kotak tertutup di sekitar angka 2. Jumlahnya sama dengan angkanya.',
+    done: 'Betul! Angka sama dengan jumlah kotak tertutup berarti semuanya ranjau.' },
+  { title: 'Berpikir berantai', sub: 'Pola 1-1-2-1-1', tool: 'dig', both: true, rows: ['.....', 'SMSMS'],
+    text: 'Baris atas berisi 1 1 2 1 1, baris bawah tertutup. Angka 1 paling kiri melihat kotak bawah nomor 1-2, sedangkan angka 1 di sebelahnya melihat kotak 1-3. Keduanya hanya punya 1 ranjau, jadi kotak nomor 3 pasti aman. Selesaikan semuanya: gali kotak aman dan beri 🚩 pada ranjau.',
+    hint: 'Bandingkan angka 1 paling kiri (melihat kotak 1-2) dan 1 di sebelahnya (melihat kotak 1-3). Kotak 3 pasti aman. Lalu angka 2 membutuhkan dua ranjau di kotak 2 dan 4.',
+    done: 'Hebat! Dengan membandingkan angka yang bersebelahan, kamu bisa menemukan kotak aman lalu menyimpulkan ranjau lainnya.' },
+  { title: 'Chord', sub: 'Buka sekaligus', tool: 'dig', rows: ['FSS', 'S.S', 'SSF'],
+    text: 'Angka 2 di tengah sudah dikelilingi 2 bendera. Ketuk ANGKA 2-nya untuk membuka semua kotak tertutup di sekitarnya sekaligus (chord).',
+    hint: 'Ketuk angka 2 di tengah, bukan kotak tertutupnya.',
+    done: 'Mantap! Chord membuka semua tetangga sekaligus asalkan jumlah bendera sama dengan angkanya. Hati-hati: jika benderanya salah, kamu menginjak ranjau.' }
+];
+
 window.app = {
   state,
   navigate(id) {
     document.querySelectorAll('.screen').forEach(el => el.classList.remove('active'));
+    if (id !== 'game') app.game.stopTimer();
     $('drawer-user').innerText = state.currentUser || 'Masuk'; $('drawer-out').style.display = state.currentUser ? 'flex' : 'none';
     $(`screen-${id}`).classList.add('active');
     if (id === 'game') {
@@ -462,6 +490,7 @@ window.app = {
     } else if (id === 'leaderboard') app.loadLeaderboard();
     else if (id === 'dash') app.renderDash();
     else if (id === 'duel') app.renderDuel();
+    else if (id === 'learn') app.renderLearn();
   },
   back() { app.navigate(state.currentUser ? 'dash' : 'home'); },
   toggleMenu(force) {
@@ -472,6 +501,7 @@ window.app = {
   menuGo(x) {
     app.toggleMenu(false);
     if (x === 'board') return app.navigate('leaderboard');
+    if (x === 'learn') return app.navigate('learn');
     if (!state.currentUser) return app.navigate('login');
     if (x === 'play') return app.navigate('dash');
     if (x === 'daily' || x === 'weekly') return app.startGame(x);
@@ -503,6 +533,70 @@ window.app = {
     const h = JSON.parse(localStorage.getItem('kaboom_duels') || '[]');
     $('duel-history').innerHTML = h.length ? h.slice(0, 10).map(x => `<div class="flex items-center justify-between gap-2 bg-white border border-gray-400 p-2 text-sm"><span class="font-bold truncate">${esc(x.code)}</span><span class="font-digital text-lg text-blue-800">${Number(x.time)}s</span><button class="hd-button px-2 py-1 text-xs" onclick="app.duelShareResult('${esc(x.code)}',${Number(x.time)})">Bagikan</button></div>`).join('') : '<p class="text-sm text-gray-500">Belum ada duel.</p>';
   },
+  // --- Mode belajar ---
+  learnIdx: 0, learn: null,
+  learnDone() { try { return JSON.parse(localStorage.getItem('kaboom_learn') || '[]'); } catch (e) { return []; } },
+  renderLearn() {
+    $('learn-title').innerText = 'BELAJAR'; $('learn-play').classList.add('hidden'); $('learn-list').classList.remove('hidden');
+    const d = app.learnDone();
+    $('learn-list').innerHTML = LESSONS.map((l, i) => `<button class="cc-row" onclick="app.learnStart(${i})"><span class="ic">${d.includes(i) ? '✅' : '📘'}</span><span>${i + 1}. ${l.title}<small>${l.sub}</small></span></button>`).join('');
+  },
+  learnBack() { if (!$('learn-play').classList.contains('hidden')) app.renderLearn(); else app.back(); },
+  learnStart(i) {
+    const L = LESSONS[i], H = L.rows.length, W = L.rows[0].length;
+    app.learnIdx = i;
+    const cells = [];
+    L.rows.forEach((row, r) => [...row].forEach((ch, c) => cells.push({ r, c, mine: ch === 'M' || ch === 'F', pre: ch === 'F', flag: ch === 'F', rev: ch === '.', n: 0 })));
+    cells.forEach(x => { x.n = cells.filter(y => y.mine && Math.abs(y.r - x.r) <= 1 && Math.abs(y.c - x.c) <= 1 && y !== x).length; });
+    app.learn = { cells, W, H, tool: L.tool, over: false };
+    $('learn-title').innerText = `PELAJARAN ${i + 1}: ${L.title.toUpperCase()}`;
+    $('learn-list').classList.add('hidden'); $('learn-play').classList.remove('hidden');
+    $('learn-text').innerText = L.text; $('learn-msg').innerText = ''; $('learn-next').classList.add('hidden');
+    app.learnRender();
+  },
+  learnTool(tl) { if (app.learn && !app.learn.over) { app.learn.tool = tl; app.learnRender(); } },
+  learnMsg(txt, bad) { const m = $('learn-msg'); m.innerText = txt; m.style.color = bad ? '#b91c1c' : '#166534'; },
+  learnHint() { app.learnMsg('💡 ' + LESSONS[app.learnIdx].hint, false); },
+  learnRender() {
+    const s = app.learn, el = $('lesson-board');
+    const size = Math.max(40, Math.min(64, Math.floor((Math.min(innerWidth, 520) - 90) / s.W)));
+    el.style.setProperty('--cell', size + 'px'); el.style.gridTemplateColumns = `repeat(${s.W}, var(--cell))`;
+    el.innerHTML = s.cells.map((x, i) => {
+      const alt = (x.r + x.c) % 2 ? ' alt' : '';
+      if (x.rev) return `<div class="cell cell-revealed${alt}" onclick="app.learnTap(${i})" style="animation:none">${x.n ? `<span style="color:${app.game.getHDColor(x.n)};animation:none">${x.n}</span>` : ''}</div>`;
+      return `<div class="cell cell-hidden${alt}" onclick="app.learnTap(${i})">${x.flag ? '<span style="animation:none">🚩</span>' : ''}</div>`;
+    }).join('');
+    ['dig', 'flag'].forEach(k => $('tool-' + k).classList.toggle('chip-on', s.tool === k));
+  },
+  learnTap(i) {
+    const s = app.learn; if (!s || s.over) return;
+    const x = s.cells[i], near = s.cells.filter(y => y !== x && Math.abs(y.r - x.r) <= 1 && Math.abs(y.c - x.c) <= 1);
+    const wrong = m => { app.learnMsg(m, true); const b = $('lesson-board'); b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); };
+    if (x.pre) return;
+    if (x.rev) { // chord
+      if (!x.n) return;
+      if (near.filter(y => y.flag).length !== x.n) return app.learnMsg('Jumlah bendera di sekitar angka ini belum sama dengan angkanya.', true);
+      if (near.some(y => !y.flag && y.mine)) return wrong('Ups, ada bendera yang salah tempat sehingga kamu menginjak ranjau!');
+      near.forEach(y => { if (!y.flag) y.rev = true; });
+    } else if (s.tool === 'flag') {
+      if (x.flag) x.flag = false;
+      else if (!x.mine) return wrong('Belum tentu ranjau! Kotak itu sebenarnya aman. Periksa lagi angka di sekitarnya (tekan 💡 untuk petunjuk).');
+      else x.flag = true;
+    } else {
+      if (x.flag) return app.learnMsg('Kotak ini berbendera. Cabut dulu dengan alat 🚩.', true);
+      if (x.mine) return wrong('Aduh, itu ranjau! Pikirkan lagi angkanya (tekan 💡 untuk petunjuk).');
+      x.rev = true;
+    }
+    app.learnMsg('', false); app.learnRender();
+    if (s.cells.every(y => y.mine ? y.flag : y.rev)) {
+      s.over = true;
+      const d = app.learnDone(); if (!d.includes(app.learnIdx)) { d.push(app.learnIdx); localStorage.setItem('kaboom_learn', JSON.stringify(d)); }
+      app.learnMsg('✅ ' + LESSONS[app.learnIdx].done, false);
+      $('learn-next').innerText = app.learnIdx < LESSONS.length - 1 ? 'Lanjut ▶' : 'Selesai 🎓'; $('learn-next').classList.remove('hidden');
+      confetti();
+    }
+  },
+  learnNext() { if (app.learnIdx < LESSONS.length - 1) app.learnStart(app.learnIdx + 1); else app.renderLearn(); },
   dashLevel: 'easy',
   setDashLevel(l) { app.dashLevel = l; app.renderDash(); },
   startGame(mode) {
@@ -522,6 +616,7 @@ window.app = {
       const alt = (r + c) % 2 ? ' alt' : '', rev = '0123'.includes(v);
       return `<div class="cell ${rev ? 'cell-revealed' : 'cell-hidden'}${alt}" style="animation:none">${v === 'F' ? '<span style="animation:none">🚩</span>' : (rev && v > 0 ? `<span style="color:${col[v]};animation:none">${v}</span>` : '')}</div>`;
     }).join('')).join('');
+    $('dash-learn-st').innerText = `${app.learnDone().length}/${LESSONS.length} pelajaran selesai`;
     document.querySelectorAll('#dash-levels button').forEach(el => el.classList.toggle('chip-on', el.dataset.l === app.dashLevel));
     ['daily', 'weekly'].forEach(async type => {
       const el = $('dash-' + type + '-st'); el.innerText = '…';
@@ -661,6 +756,8 @@ window.app = {
       $('game-difficulty').disabled = !!ci;
       $('mode-badge').innerText = ci ? ' · ' + ci.label : '';
       g.currentLevel = $('game-difficulty').value;
+      const lvl = { easy: 'Easy 9×9', medium: 'Medium 16×16', hard: 'Hard 30×16' }[g.currentLevel];
+      $('mode-line').innerText = ci ? ({ daily: '📅 Tantangan Harian', weekly: '🏆 Tantangan Mingguan', duel: '⚔️ Duel ' + app.duelCode }[g.mode] + ' · ' + lvl) : '🎮 ' + lvl;
       const conf = g.config[g.currentLevel];
       Object.assign(g, { totalMines: conf.m, flagsPlaced: 0, timeElapsed: 0, isGameOver: false, isFirstClick: true, cellsRevealed: 0, boardData: [] });
       g.stopTimer(); g.updateUI();
