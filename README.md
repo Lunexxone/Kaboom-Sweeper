@@ -14,6 +14,7 @@ Game Minesweeper bergaya retro HD yang berjalan di browser, lengkap dengan akun 
 - Tata letak ala chess.com (header, menu samping, kartu beranda) dengan tema retro HD
 - Bisa dipasang di Android sebagai aplikasi (PWA)
 - Mode offline: Main Offline tanpa akun (statistik dan tantangan tersimpan di perangkat)
+- Mode Belajar: 5 pelajaran interaktif (membaca angka, angka terpenuhi, angka 2, berpikir berantai, chord), progres tersimpan di perangkat
 - Duel offline: papan sama lewat kode duel yang dibagikan (Bluetooth/Nearby Share/chat), bandingkan waktu
 - Beranda: profil, streak harian 🔥, statistik, dan rekor per level
 - Tantangan Harian (Medium) dan Mingguan (Hard): papan sama untuk semua pemain, skor pertama dihitung, leaderboard sendiri
