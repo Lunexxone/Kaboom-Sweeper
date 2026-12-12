@@ -14,6 +14,7 @@ Game Minesweeper bergaya retro HD yang berjalan di browser, lengkap dengan akun 
 - Tata letak ala chess.com (header, menu samping, kartu beranda) dengan tema retro HD
 - Bisa dipasang di Android sebagai aplikasi (PWA)
 - Mode offline: Main Offline tanpa akun (statistik dan tantangan tersimpan di perangkat)
+- Mode Belajar: 5 pelajaran interaktif (membaca angka, angka terpenuhi, angka 2, berpikir berantai, chord), progres tersimpan di perangkat
 - Duel offline: papan sama lewat kode duel yang dibagikan (Bluetooth/Nearby Share/chat), bandingkan waktu
 - Beranda: profil, streak harian 🔥, statistik, dan rekor per level
 - Tantangan Harian (Medium) dan Mingguan (Hard): papan sama untuk semua pemain, skor pertama dihitung, leaderboard sendiri
@@ -34,11 +35,17 @@ Game Minesweeper bergaya retro HD yang berjalan di browser, lengkap dengan akun 
 
 ```
 Kaboom-Sweeper/
-├── index.html        # seluruh aplikasi (HTML, CSS, JS)
-├── manifest.webmanifest  # data aplikasi untuk dipasang di Android
-├── sw.js             # service worker
-├── icons/            # ikon aplikasi (192, 512, maskable)
-├── firestore.rules   # Firestore Security Rules
+├── index.html                 # aplikasi (HTML, CSS, JS)
+├── logic.js                   # logika murni: seed acak, ranjau, tantangan, pelajaran (diuji)
+├── firebase-config.example.js # contoh config (firebase-config.js dibuat saat deploy, tidak di-commit)
+├── firestore.rules            # Firestore Security Rules
+├── firebase.json              # konfigurasi emulator untuk uji rules
+├── package.json               # perintah test
+├── tests/
+│   ├── logic.test.mjs         # uji logika game
+│   └── rules.test.mjs         # uji Security Rules (emulator)
+├── .github/workflows/deploy.yml  # test lalu deploy ke GitHub Pages
+├── manifest.webmanifest, sw.js, icons/   # PWA Android
 ├── README.md
 └── .gitignore
 ```
@@ -46,6 +53,29 @@ Kaboom-Sweeper/
 ## Penting: jangan buka file dari WhatsApp / File Manager
 
 Login memakai Firebase Auth, yang hanya bekerja di alamat web (`https://...` atau `localhost`). Jika `index.html` dibuka langsung dari WhatsApp atau File Manager (alamat `content://` atau `file://`), muncul pesan gagal terhubung. Selalu buka lewat link GitHub Pages.
+
+## Konfigurasi & API key (environment variable)
+
+`index.html` tidak berisi API key. Config dibaca dari `firebase-config.js`, yang **tidak ikut di-commit** (ada di `.gitignore`).
+
+- **Lokal:** salin `firebase-config.example.js` menjadi `firebase-config.js`, lalu isi.
+- **GitHub Pages:** buka **Settings → Secrets and variables → Actions → New repository secret**, buat enam secret: `FIREBASE_API_KEY`, `FIREBASE_AUTH_DOMAIN`, `FIREBASE_PROJECT_ID`, `FIREBASE_STORAGE_BUCKET`, `FIREBASE_MESSAGING_SENDER_ID`, `FIREBASE_APP_ID`. Lalu di **Settings → Pages → Source** pilih **GitHub Actions**. Workflow membuat `firebase-config.js` dari secret saat deploy.
+
+> **Penting:** API key Firebase untuk web memang bukan rahasia. Aplikasi web harus mengirimnya ke browser, jadi siapa pun tetap bisa melihatnya lewat DevTools. Secret hanya menjaganya tetap di luar kode di repo. Perlindungan yang sebenarnya: (1) **Security Rules** (`firestore.rules`), (2) batasi API key di Google Cloud Console → *APIs & Services → Credentials* → *Application restrictions: Websites* dan isi `https://lunexxone.github.io/*`, (3) **Firebase App Check**, (4) *Authorized domains* di Authentication.
+
+## Alur setiap update
+
+1. Ubah kode. Jika ada koleksi atau field Firestore baru, ubah juga `firestore.rules`.
+2. Tambahkan atau perbarui tes: logika di `tests/logic.test.mjs`, rules di `tests/rules.test.mjs`. Pelajaran baru di `logic.js` otomatis diuji (harus punya satu solusi pasti).
+3. Jalankan `npm test` (logika) dan `npm run test:rules` (rules, butuh Java dan `npm install`).
+4. **Publish rules** ke Firebase: tempel `firestore.rules` di Console → Firestore → Rules, atau `npx firebase deploy --only firestore:rules`.
+5. Commit dan push ke `main`. Workflow menjalankan tes lalu deploy.
+
+## Data tidak hilang saat refresh
+
+- Data pemain, skor, dan statistik tersimpan permanen di Firestore. Login juga bertahan setelah refresh: sesi disimpan di koleksi `sessions` yang terikat ke perangkat (uid Firebase), dan dihapus saat Logout.
+- Firestore memakai cache lokal (IndexedDB), jadi data tetap tampil saat sinyal buruk, dan tulisan yang tertunda dikirim otomatis saat online lagi.
+- Mode offline mengingat pilihan "Main Offline" dan progres belajar di perangkat.
 
 ## Menjalankan secara lokal
 
@@ -61,7 +91,7 @@ Lalu buka alamat yang ditampilkan di browser.
 ## Setup Firebase
 
 1. Buat project di [Firebase Console](https://console.firebase.google.com), lalu tambahkan aplikasi **Web**.
-2. Salin `firebaseConfig` ke bagian atas `<script type="module">` di `index.html`.
+2. Salin `firebaseConfig` ke `firebase-config.js` (salinan dari `firebase-config.example.js`). **Jangan** menaruh nilai itu di `index.html`.
 3. **Authentication → Sign-in method:** aktifkan **Anonymous**.
 4. **Firestore Database:** buat database, lalu tempel isi `firestore.rules` di tab **Rules** dan klik **Publish**.
 5. **Authentication → Settings → Authorized domains:** tambahkan domain tempat game di-host (misalnya `lunexxone.github.io`).
@@ -90,6 +120,7 @@ Browser/PWA hanya bisa menjadi klien Bluetooth (BLE), tidak bisa menerima koneks
 
 Semua data berada di bawah `artifacts/{appId}/public/data`:
 
+- `sessions/{uid}`: `username`, `ts` (login yang sedang aktif di perangkat itu)
 - `users/{nama_huruf_kecil}`: `username`, `salt`, `pinHash`, `createdAt`
 - `stats/{nama_huruf_kecil}`: `played`, `won`, `streak`, `bestStreak`, `lastDay`, `best`
 - `challenge/{kunci}_{nama_huruf_kecil}`: `username`, `time`, `key`, `type`
