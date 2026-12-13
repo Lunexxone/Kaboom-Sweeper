@@ -451,6 +451,30 @@ function confetti() {
   setTimeout(() => box.remove(), 5500);
 }
 
+// ---- Mode belajar: pelajaran interaktif (M = ranjau tersembunyi, F = ranjau berbendera, S = aman tertutup, . = terbuka) ----
+const LESSONS = [
+  { title: 'Membaca angka', sub: 'Satu kotak tertutup', tool: 'flag', rows: ['....', '..M.', '....', '....'],
+    text: 'Angka menunjukkan jumlah ranjau di 8 kotak di sekelilingnya. Angka 1 di dekat kotak tertutup ini hanya punya SATU kotak tertutup, jadi kotak itu pasti ranjau. Pilih 🚩 lalu ketuk kotaknya.',
+    hint: 'Lihat angka 1 di sekitar kotak tertutup. Tidak ada kotak tertutup lain di dekatnya.',
+    done: 'Betul! Jika jumlah kotak tertutup di sekitar angka sama dengan angkanya, semuanya pasti ranjau.' },
+  { title: 'Angka terpenuhi', sub: 'Sisanya aman', tool: 'dig', rows: ['....', 'F.S.', '.SS.'],
+    text: 'Angka 1 di tengah sudah punya 1 bendera di sampingnya. Artinya semua kotak tertutup lain di sekitarnya AMAN. Pilih ⛏️ lalu gali ketiga kotak tertutup.',
+    hint: 'Angka 1 sudah terpenuhi oleh bendera, jadi kotak tertutup lainnya tidak mungkin ranjau.',
+    done: 'Betul! Angka yang sudah dipenuhi bendera membuat kotak tertutup lain di sekitarnya aman.' },
+  { title: 'Angka 2', sub: 'Dua kotak, dua ranjau', tool: 'flag', rows: ['....', '..M.', '..M.', '....'],
+    text: 'Angka 2 di sudut kiri atas kotak tertutup punya tepat DUA kotak tertutup di sekitarnya. Berarti keduanya ranjau. Pasang 🚩 di kedua kotak.',
+    hint: 'Hitung kotak tertutup di sekitar angka 2. Jumlahnya sama dengan angkanya.',
+    done: 'Betul! Angka sama dengan jumlah kotak tertutup berarti semuanya ranjau.' },
+  { title: 'Berpikir berantai', sub: 'Pola 1-1-2-1-1', tool: 'dig', both: true, rows: ['.....', 'SMSMS'],
+    text: 'Baris atas berisi 1 1 2 1 1, baris bawah tertutup. Angka 1 paling kiri melihat kotak bawah nomor 1-2, sedangkan angka 1 di sebelahnya melihat kotak 1-3. Keduanya hanya punya 1 ranjau, jadi kotak nomor 3 pasti aman. Selesaikan semuanya: gali kotak aman dan beri 🚩 pada ranjau.',
+    hint: 'Bandingkan angka 1 paling kiri (melihat kotak 1-2) dan 1 di sebelahnya (melihat kotak 1-3). Kotak 3 pasti aman. Lalu angka 2 membutuhkan dua ranjau di kotak 2 dan 4.',
+    done: 'Hebat! Dengan membandingkan angka yang bersebelahan, kamu bisa menemukan kotak aman lalu menyimpulkan ranjau lainnya.' },
+  { title: 'Chord', sub: 'Buka sekaligus', tool: 'dig', rows: ['FSS', 'S.S', 'SSF'],
+    text: 'Angka 2 di tengah sudah dikelilingi 2 bendera. Ketuk ANGKA 2-nya untuk membuka semua kotak tertutup di sekitarnya sekaligus (chord).',
+    hint: 'Ketuk angka 2 di tengah, bukan kotak tertutupnya.',
+    done: 'Mantap! Chord membuka semua tetangga sekaligus asalkan jumlah bendera sama dengan angkanya. Hati-hati: jika benderanya salah, kamu menginjak ranjau.' }
+];
+
 window.app = {
   state,
   navigate(id) {
