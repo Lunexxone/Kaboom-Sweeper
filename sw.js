@@ -1,7 +1,7 @@
 // Service worker: simpan shell + pustaka CDN (Tailwind, font, Firebase) supaya game bisa dibuka offline.
 // Jaringan dicoba dulu agar update langsung terlihat; cache dipakai saat offline.
-const CACHE = 'kaboom-v3';
-const SHELL = ['./', './index.html', './logic.js', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
+const CACHE = 'kaboom-v4';
+const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
 const EXT = ['cdn.tailwindcss.com', 'fonts.googleapis.com', 'fonts.gstatic.com', 'www.gstatic.com'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

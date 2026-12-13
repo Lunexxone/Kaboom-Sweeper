@@ -76,6 +76,8 @@ body{font-family:'Inter',sans-serif;background:radial-gradient(circle at center,
 
 /* ===== Struktur ala chess.com, tema retro HD ===== */
 *{-webkit-tap-highlight-color:transparent}
+body{padding-top:76px!important;display:flex;justify-content:center;align-items:flex-start}
+.hidden{display:none!important}
 body{overscroll-behavior-y:contain}
 .hd-button.primary{background:#86efac;font-size:1.4rem;padding:16px 20px;font-weight:900}
 .topbar{position:fixed;top:0;left:0;right:0;height:56px;z-index:41;display:flex;align-items:center;gap:8px;padding:0 10px;background:linear-gradient(90deg,#000080,#1084d0);box-shadow:0 3px 8px rgba(0,0,0,.4)}
@@ -297,19 +299,80 @@ body{overscroll-behavior-y:contain}
   </div>
 </div>
 
+<script>
+window.addEventListener('error', e => { const b = document.getElementById('err-banner'); if (b) { b.textContent = 'Terjadi error: ' + (e.message || 'tidak diketahui') + ' (muat ulang halaman)'; b.style.display = 'block'; } });
+window.addEventListener('unhandledrejection', e => console.error(e.reason));
+</script>
+<div id="err-banner" style="display:none;position:fixed;bottom:0;left:0;right:0;z-index:99;background:#b91c1c;color:#fff;padding:10px;font:600 13px Inter,sans-serif;text-align:center"></div>
 <script type="module">
-import { dayKey, makeRng, buildMines, challengeInfo as challengeInfoOf, LESSONS } from './logic.js';
+/* LOGIC:START (diuji oleh tests/logic.test.mjs; jangan memakai DOM/Firebase di sini) */
+const pad = n => String(n).padStart(2, '0');
+const dayKey = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
-// Firebase dimuat dinamis supaya game tetap jalan (mode offline) walau Firebase gagal dimuat
-let fb = {};
-try {
-  const [a, b, c] = await Promise.all([
-    import("https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js"),
-    import("https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js"),
-    import("https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js")]);
-  fb = { ...a, ...b, ...c };
-} catch (e) { console.warn('Firebase tidak termuat (offline?)', e); }
-const { initializeApp, getAuth, signInAnonymously, signInWithCustomToken, getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, getDocs, query, where, limit } = fb;
+// Minggu ISO, contoh: 2026-W50
+function weekKey(d = new Date()) {
+  const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())), n = t.getUTCDay() || 7;
+  t.setUTCDate(t.getUTCDate() + 4 - n);
+  const y = t.getUTCFullYear();
+  return `${y}-W${pad(Math.ceil(((t - Date.UTC(y, 0, 1)) / 864e5 + 1) / 7))}`;
+}
+
+// PRNG deterministik: seed sama = urutan angka sama = papan sama
+function makeRng(s) {
+  let h = 1779033703 ^ s.length;
+  for (let i = 0; i < s.length; i++) { h = Math.imul(h ^ s.charCodeAt(i), 3432918353); h = h << 13 | h >>> 19; }
+  h = Math.imul(h ^ h >>> 16, 2246822507); h = Math.imul(h ^ h >>> 13, 3266489909);
+  let a = (h ^ h >>> 16) >>> 0;
+  return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+}
+
+// Posisi ranjau; kotak klik pertama (dan 8 tetangganya) bebas ranjau
+function buildMines(rows, cols, mines, fr, fc, rng = Math.random) {
+  const dense = mines >= rows * cols - 9, seen = new Set(), out = [];
+  while (out.length < mines) {
+    const r = Math.floor(rng() * rows), c = Math.floor(rng() * cols);
+    const safe = dense ? (r === fr && c === fc) : (Math.abs(r - fr) <= 1 && Math.abs(c - fc) <= 1);
+    if (!seen.has(r * cols + c) && !safe) { seen.add(r * cols + c); out.push([r, c]); }
+  }
+  return out;
+}
+
+const levelFromDuelCode = code => ({ E: 'easy', M: 'medium', H: 'hard' }[code[3]]);
+
+function challengeInfo(type, duelCode = '') {
+  if (type === 'duel') return { key: 'x_' + duelCode, level: levelFromDuelCode(duelCode), label: 'Duel' };
+  if (type === 'daily') return { key: 'd_' + dayKey(), level: 'medium', label: 'Harian' };
+  return { key: 'w_' + weekKey(), level: 'hard', label: 'Mingguan' };
+}
+
+// ---- Mode belajar: pelajaran interaktif (M = ranjau tersembunyi, F = ranjau berbendera, S = aman tertutup, . = terbuka) ----
+const LESSONS = [
+  { title: 'Membaca angka', sub: 'Satu kotak tertutup', tool: 'flag', rows: ['....', '..M.', '....', '....'],
+    text: 'Angka menunjukkan jumlah ranjau di 8 kotak di sekelilingnya. Angka 1 di dekat kotak tertutup ini hanya punya SATU kotak tertutup, jadi kotak itu pasti ranjau. Pilih 🚩 lalu ketuk kotaknya.',
+    hint: 'Lihat angka 1 di sekitar kotak tertutup. Tidak ada kotak tertutup lain di dekatnya.',
+    done: 'Betul! Jika jumlah kotak tertutup di sekitar angka sama dengan angkanya, semuanya pasti ranjau.' },
+  { title: 'Angka terpenuhi', sub: 'Sisanya aman', tool: 'dig', rows: ['....', 'F.S.', '.SS.'],
+    text: 'Angka 1 di tengah sudah punya 1 bendera di sampingnya. Artinya semua kotak tertutup lain di sekitarnya AMAN. Pilih ⛏️ lalu gali ketiga kotak tertutup.',
+    hint: 'Angka 1 sudah terpenuhi oleh bendera, jadi kotak tertutup lainnya tidak mungkin ranjau.',
+    done: 'Betul! Angka yang sudah dipenuhi bendera membuat kotak tertutup lain di sekitarnya aman.' },
+  { title: 'Angka 2', sub: 'Dua kotak, dua ranjau', tool: 'flag', rows: ['....', '..M.', '..M.', '....'],
+    text: 'Angka 2 di sudut kiri atas kotak tertutup punya tepat DUA kotak tertutup di sekitarnya. Berarti keduanya ranjau. Pasang 🚩 di kedua kotak.',
+    hint: 'Hitung kotak tertutup di sekitar angka 2. Jumlahnya sama dengan angkanya.',
+    done: 'Betul! Angka sama dengan jumlah kotak tertutup berarti semuanya ranjau.' },
+  { title: 'Berpikir berantai', sub: 'Pola 1-1-2-1-1', tool: 'dig', both: true, rows: ['.....', 'SMSMS'],
+    text: 'Baris atas berisi 1 1 2 1 1, baris bawah tertutup. Angka 1 paling kiri melihat kotak bawah nomor 1-2, sedangkan angka 1 di sebelahnya melihat kotak 1-3. Keduanya hanya punya 1 ranjau, jadi kotak nomor 3 pasti aman. Selesaikan semuanya: gali kotak aman dan beri 🚩 pada ranjau.',
+    hint: 'Bandingkan angka 1 paling kiri (melihat kotak 1-2) dan 1 di sebelahnya (melihat kotak 1-3). Kotak 3 pasti aman. Lalu angka 2 membutuhkan dua ranjau di kotak 2 dan 4.',
+    done: 'Hebat! Dengan membandingkan angka yang bersebelahan, kamu bisa menemukan kotak aman lalu menyimpulkan ranjau lainnya.' },
+  { title: 'Chord', sub: 'Buka sekaligus', tool: 'dig', rows: ['FSS', 'S.S', 'SSF'],
+    text: 'Angka 2 di tengah sudah dikelilingi 2 bendera. Ketuk ANGKA 2-nya untuk membuka semua kotak tertutup di sekitarnya sekaligus (chord).',
+    hint: 'Ketuk angka 2 di tengah, bukan kotak tertutupnya.',
+    done: 'Mantap! Chord membuka semua tetangga sekaligus asalkan jumlah bendera sama dengan angkanya. Hati-hati: jika benderanya salah, kamu menginjak ranjau.' }
+];
+/* LOGIC:END */
+const challengeInfoOf = challengeInfo;
+
+// Firebase dimuat di latar belakang (lihat bootFirebase di bawah); UI tidak pernah menunggunya
+let initializeApp, getAuth, signInAnonymously, signInWithCustomToken, getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, getDocs, query, where, limit;
 
 const appId = typeof __app_id !== 'undefined' ? __app_id : 'minesweeper-hd-v2';
 // Config dibaca dari firebase-config.js (dibuat dari environment variable / GitHub Secrets saat deploy)
@@ -319,10 +382,6 @@ const $ = id => document.getElementById(id);
 const USER_RE = /^[A-Za-z0-9_]{3,20}$/;
 let db, auth;
 
-// db memakai cache lokal: data tetap ada saat refresh/offline
-try { const a = initializeApp(firebaseConfig); auth = getAuth(a); try { db = initializeFirestore(a, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) }); } catch (e) { db = getFirestore(a); } }
-catch (e) { console.error("Firebase init failed:", e); }
-
 const usersCol = () => ['artifacts', appId, 'public', 'data', 'users'];
 const lbCol = () => ['artifacts', appId, 'public', 'data', 'leaderboard'];
 const chCol = () => ['artifacts', appId, 'public', 'data', 'challenge'];
@@ -330,7 +389,7 @@ const sessCol = () => ['artifacts', appId, 'public', 'data', 'sessions'];
 const statsCol = () => ['artifacts', appId, 'public', 'data', 'stats'];
 
 // ---- Tanggal, seed acak, tantangan ----
-const challengeInfo = type => challengeInfoOf(type, app.duelCode);
+const challengeInfoApp = type => challengeInfoOf(type, app.duelCode);
 
 // ---- Sesi: tetap login setelah refresh/restart ----
 async function saveSession() {
@@ -373,7 +432,7 @@ async function recordResult(win, level, time) {
   } catch (e) { console.error(e); }
 }
 async function submitChallenge(time) {
-  const mode = app.game.mode, ci = challengeInfo(mode);
+  const mode = app.game.mode, ci = challengeInfoApp(mode);
   if (mode === 'duel') { // duel offline: papan sama lewat kode, bandingkan waktu dengan teman
     const h = JSON.parse(localStorage.getItem('kaboom_duels') || '[]'), old = h.find(x => x.code === app.duelCode);
     if (!old) h.unshift({ code: app.duelCode, time, date: dayKey() }); else if (time < old.time) old.time = time;
@@ -420,6 +479,7 @@ function authHelp() {
   return 'Gagal terhubung ke Firebase' + (c ? ` (${c})` : '') + '. Coba muat ulang halaman.';
 }
 async function ensureReady() {
+  await Promise.race([booting, new Promise(r => setTimeout(r, 12000))]);
   if (state.isAuthReady && auth && auth.currentUser) return true;
   await initAuth(); // coba sekali lagi
   if (state.isAuthReady && auth.currentUser) return true;
@@ -450,30 +510,6 @@ function confetti() {
   document.body.appendChild(box);
   setTimeout(() => box.remove(), 5500);
 }
-
-// ---- Mode belajar: pelajaran interaktif (M = ranjau tersembunyi, F = ranjau berbendera, S = aman tertutup, . = terbuka) ----
-const LESSONS = [
-  { title: 'Membaca angka', sub: 'Satu kotak tertutup', tool: 'flag', rows: ['....', '..M.', '....', '....'],
-    text: 'Angka menunjukkan jumlah ranjau di 8 kotak di sekelilingnya. Angka 1 di dekat kotak tertutup ini hanya punya SATU kotak tertutup, jadi kotak itu pasti ranjau. Pilih 🚩 lalu ketuk kotaknya.',
-    hint: 'Lihat angka 1 di sekitar kotak tertutup. Tidak ada kotak tertutup lain di dekatnya.',
-    done: 'Betul! Jika jumlah kotak tertutup di sekitar angka sama dengan angkanya, semuanya pasti ranjau.' },
-  { title: 'Angka terpenuhi', sub: 'Sisanya aman', tool: 'dig', rows: ['....', 'F.S.', '.SS.'],
-    text: 'Angka 1 di tengah sudah punya 1 bendera di sampingnya. Artinya semua kotak tertutup lain di sekitarnya AMAN. Pilih ⛏️ lalu gali ketiga kotak tertutup.',
-    hint: 'Angka 1 sudah terpenuhi oleh bendera, jadi kotak tertutup lainnya tidak mungkin ranjau.',
-    done: 'Betul! Angka yang sudah dipenuhi bendera membuat kotak tertutup lain di sekitarnya aman.' },
-  { title: 'Angka 2', sub: 'Dua kotak, dua ranjau', tool: 'flag', rows: ['....', '..M.', '..M.', '....'],
-    text: 'Angka 2 di sudut kiri atas kotak tertutup punya tepat DUA kotak tertutup di sekitarnya. Berarti keduanya ranjau. Pasang 🚩 di kedua kotak.',
-    hint: 'Hitung kotak tertutup di sekitar angka 2. Jumlahnya sama dengan angkanya.',
-    done: 'Betul! Angka sama dengan jumlah kotak tertutup berarti semuanya ranjau.' },
-  { title: 'Berpikir berantai', sub: 'Pola 1-1-2-1-1', tool: 'dig', both: true, rows: ['.....', 'SMSMS'],
-    text: 'Baris atas berisi 1 1 2 1 1, baris bawah tertutup. Angka 1 paling kiri melihat kotak bawah nomor 1-2, sedangkan angka 1 di sebelahnya melihat kotak 1-3. Keduanya hanya punya 1 ranjau, jadi kotak nomor 3 pasti aman. Selesaikan semuanya: gali kotak aman dan beri 🚩 pada ranjau.',
-    hint: 'Bandingkan angka 1 paling kiri (melihat kotak 1-2) dan 1 di sebelahnya (melihat kotak 1-3). Kotak 3 pasti aman. Lalu angka 2 membutuhkan dua ranjau di kotak 2 dan 4.',
-    done: 'Hebat! Dengan membandingkan angka yang bersebelahan, kamu bisa menemukan kotak aman lalu menyimpulkan ranjau lainnya.' },
-  { title: 'Chord', sub: 'Buka sekaligus', tool: 'dig', rows: ['FSS', 'S.S', 'SSF'],
-    text: 'Angka 2 di tengah sudah dikelilingi 2 bendera. Ketuk ANGKA 2-nya untuk membuka semua kotak tertutup di sekitarnya sekaligus (chord).',
-    hint: 'Ketuk angka 2 di tengah, bukan kotak tertutupnya.',
-    done: 'Mantap! Chord membuka semua tetangga sekaligus asalkan jumlah bendera sama dengan angkanya. Hati-hati: jika benderanya salah, kamu menginjak ranjau.' }
-];
 
 window.app = {
   state,
@@ -618,9 +654,9 @@ window.app = {
     document.querySelectorAll('#dash-levels button').forEach(el => el.classList.toggle('chip-on', el.dataset.l === app.dashLevel));
     ['daily', 'weekly'].forEach(async type => {
       const el = $('dash-' + type + '-st'); el.innerText = '…';
-      if (state.offline) { const v = JSON.parse(localStorage.getItem('kaboom_local_ch') || '{}')[challengeInfo(type).key]; el.innerText = v ? `✔ Selesai · ${v} dtk` : 'Belum diselesaikan'; return; }
+      if (state.offline) { const v = JSON.parse(localStorage.getItem('kaboom_local_ch') || '{}')[challengeInfoApp(type).key]; el.innerText = v ? `✔ Selesai · ${v} dtk` : 'Belum diselesaikan'; return; }
       try {
-        const d = await getDoc(doc(db, ...chCol(), `${challengeInfo(type).key}_${u.toLowerCase()}`));
+        const d = await getDoc(doc(db, ...chCol(), `${challengeInfoApp(type).key}_${u.toLowerCase()}`));
         el.innerText = d.exists() ? `✔ Selesai · ${d.data().time} dtk` : 'Belum diselesaikan';
       } catch (e) { el.innerText = ''; }
     });
@@ -692,7 +728,7 @@ window.app = {
     try {
       const isCh = level === 'daily' || level === 'weekly';
       const snap = await getDocs(isCh
-        ? query(collection(db, ...chCol()), where('key', '==', challengeInfo(level).key), limit(500))
+        ? query(collection(db, ...chCol()), where('key', '==', challengeInfoApp(level).key), limit(500))
         : query(collection(db, ...lbCol()), where('level', '==', level), limit(500)));
       const best = new Map(); // skor terbaik per pemain
       snap.forEach(d => {
@@ -752,7 +788,7 @@ window.app = {
     initBoard() {
       const g = app.game;
       g.isInitialized = true; g.pendingTimer = false;
-      const ci = g.mode === 'free' ? null : challengeInfo(g.mode);
+      const ci = g.mode === 'free' ? null : challengeInfoApp(g.mode);
       if (ci) $('game-difficulty').value = ci.level;
       $('game-difficulty').disabled = !!ci;
       $('mode-badge').innerText = ci ? ' · ' + ci.label : '';
@@ -973,7 +1009,21 @@ app.installApp = async () => {
 };
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 
-initAuth().then(restoreSession);
+async function bootFirebase() {
+  try {
+    const [a, b, c] = await Promise.all([
+      import("https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js"),
+      import("https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js"),
+      import("https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js")]);
+    ({ initializeApp, getAuth, signInAnonymously, signInWithCustomToken, getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, getDocs, query, where, limit } = { ...a, ...b, ...c });
+  } catch (e) { console.warn('Firebase tidak termuat (offline?)', e); return; }
+  try {
+    const app0 = initializeApp(firebaseConfig); auth = getAuth(app0);
+    try { db = initializeFirestore(app0, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) }); } catch (e) { db = getFirestore(app0); } // cache lokal: data tetap ada saat refresh/offline
+  } catch (e) { console.error('Firebase init failed:', e); return; }
+  await initAuth(); await restoreSession();
+}
+const booting = bootFirebase().catch(e => console.error(e));
 </script>
 </body>
 </html>
