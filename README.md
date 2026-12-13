@@ -36,13 +36,14 @@ Game Minesweeper bergaya retro HD yang berjalan di browser, lengkap dengan akun 
 ```
 Kaboom-Sweeper/
 ├── index.html                 # aplikasi (HTML, CSS, JS)
-├── logic.js                   # logika murni: seed acak, ranjau, tantangan, pelajaran (diuji)
 ├── firebase-config.example.js # contoh config (firebase-config.js dibuat saat deploy, tidak di-commit)
 ├── firestore.rules            # Firestore Security Rules
 ├── firebase.json              # konfigurasi emulator untuk uji rules
 ├── package.json               # perintah test
 ├── tests/
-│   ├── logic.test.mjs         # uji logika game
+│   ├── logic.test.mjs         # uji logika game (diambil dari blok LOGIC di index.html)
+│   ├── ui.test.mjs            # uji tombol: setiap onclick punya fungsi
+│   ├── load-logic.mjs
 │   └── rules.test.mjs         # uji Security Rules (emulator)
 ├── .github/workflows/deploy.yml  # test lalu deploy ke GitHub Pages
 ├── manifest.webmanifest, sw.js, icons/   # PWA Android
@@ -66,7 +67,7 @@ Login memakai Firebase Auth, yang hanya bekerja di alamat web (`https://...` ata
 ## Alur setiap update
 
 1. Ubah kode. Jika ada koleksi atau field Firestore baru, ubah juga `firestore.rules`.
-2. Tambahkan atau perbarui tes: logika di `tests/logic.test.mjs`, rules di `tests/rules.test.mjs`. Pelajaran baru di `logic.js` otomatis diuji (harus punya satu solusi pasti).
+2. Tambahkan atau perbarui tes: logika di `tests/logic.test.mjs`, rules di `tests/rules.test.mjs`. Pelajaran baru di blok `LOGIC` dalam `index.html` otomatis diuji (harus punya satu solusi pasti).
 3. Jalankan `npm test` (logika) dan `npm run test:rules` (rules, butuh Java dan `npm install`).
 4. **Publish rules** ke Firebase: tempel `firestore.rules` di Console → Firestore → Rules, atau `npx firebase deploy --only firestore:rules`.
 5. Commit dan push ke `main`. Workflow menjalankan tes lalu deploy.
