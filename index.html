@@ -530,6 +530,7 @@ window.app = {
   navigate(id) {
     document.querySelectorAll('.screen').forEach(el => el.classList.remove('active'));
     if (id !== 'game') app.game.stopTimer();
+    if (!app._pop && history.state?.s !== id) history.pushState({ s: id }, '');
     $('drawer-user').innerText = state.currentUser || 'Masuk'; $('drawer-out').style.display = state.currentUser ? 'flex' : 'none';
     $(`screen-${id}`).classList.add('active');
     if (id === 'game') {
@@ -1025,11 +1026,15 @@ if (location.protocol.startsWith('http')) addEventListener('load', () => { try {
 
 async function bootFirebase() {
   try {
-    const [a, b, c] = await Promise.all([
-      import("https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js"),
-      import("https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js"),
-      import("https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js")]);
-    ({ initializeApp, getAuth, signInAnonymously, signInWithCustomToken, getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, getDocs, query, where, limit } = { ...a, ...b, ...c });
+    let all; // utamakan salinan lokal (APK/offline), lalu CDN
+    try { all = await import('./vendor/firebase.js'); } catch (e) {
+      const [a, b, c] = await Promise.all([
+        import("https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js"),
+        import("https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js"),
+        import("https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js")]);
+      all = { ...a, ...b, ...c };
+    }
+    ({ initializeApp, getAuth, signInAnonymously, signInWithCustomToken, getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, getDocs, query, where, limit } = all);
   } catch (e) { console.warn('Firebase tidak termuat (offline?)', e); return; }
   try {
     const app0 = initializeApp(firebaseConfig); auth = getAuth(app0);
@@ -1056,6 +1061,14 @@ if (embedded) { // dibuka di dalam situs lain: sarankan tab baru
     }
   }, { passive: false });
 })();
+// Tombol Kembali Android/browser: pindah layar di dalam aplikasi, bukan keluar
+history.replaceState({ s: 'home' }, '');
+addEventListener('popstate', e => {
+  let s = (e.state && e.state.s) || 'home';
+  if (state.currentUser && ['home', 'login', 'register', 'game'].includes(s)) s = 'dash';
+  if (!state.currentUser && ['dash', 'game', 'duel'].includes(s)) s = 'home';
+  app._pop = true; app.navigate(s); app._pop = false;
+});
 const booting = bootFirebase().catch(e => console.error(e));
 </script>
 </body>

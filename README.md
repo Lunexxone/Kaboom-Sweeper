@@ -45,8 +45,11 @@ Kaboom-Sweeper/
 │   ├── ui.test.mjs            # uji tombol: setiap onclick punya fungsi
 │   ├── load-logic.mjs
 │   └── rules.test.mjs         # uji Security Rules (emulator)
-├── .github/workflows/deploy.yml  # test lalu deploy ke GitHub Pages
+├── .github/workflows/deploy.yml     # test lalu deploy ke GitHub Pages
+├── .github/workflows/build-apk.yml  # membangun file APK
 ├── manifest.webmanifest, sw.js, icons/   # PWA Android
+├── capacitor.config.json      # pengaturan APK (Capacitor)
+├── scripts/                   # build-www.mjs, android-icons.py, firebase-entry.js
 ├── README.md
 └── .gitignore
 ```
@@ -105,7 +108,26 @@ Lalu buka alamat yang ditampilkan di browser.
 2. **Settings → Pages → Deploy from a branch →** `main` / `(root)` → Save.
 3. Tunggu 1-2 menit, game tersedia di `https://<username>.github.io/Kaboom-Sweeper/`.
 
-## Versi Android
+## Membuat file APK (tanpa Android Studio)
+
+Proyek memakai [Capacitor](https://capacitorjs.com). APK dibangun di cloud oleh GitHub Actions (`.github/workflows/build-apk.yml`).
+
+1. Pastikan 6 GitHub Secrets Firebase sudah diisi (lihat bagian *Konfigurasi & API key*).
+2. Buka tab **Actions → Build APK → Run workflow**. Atau buat tag, misalnya `git tag v1.0.0 && git push --tags`, yang sekaligus membuat **Release** berisi APK.
+3. Tunggu sekitar 5-10 menit. Unduh **Kaboom-Sweeper.apk** dari bagian *Artifacts* (atau dari Releases).
+4. Kirim ke HP Android, buka file-nya, lalu izinkan **Instal dari sumber tidak dikenal**.
+
+Hal yang perlu diatur sekali:
+- Di Google Cloud → Credentials → API key, tambahkan `https://localhost/*` ke daftar **Websites** (aplikasi APK berjalan di alamat itu).
+- Di Firebase → Authentication → Authorized domains, pastikan `localhost` ada (biasanya sudah ada).
+- ID aplikasi: `com.lunexxone.kaboomsweeper` (ubah di `capacitor.config.json` sebelum rilis pertama; setelah terbit di Play Store tidak bisa diganti).
+
+Catatan:
+- Saat build, workflow menyimpan Tailwind, font, dan Firebase ke dalam APK (jika unduhan gagal, otomatis memakai CDN), jadi tampilan dan Mode Offline bisa dibuka tanpa internet.
+- APK ini bertanda tangan **debug**: cukup untuk dipasang sendiri atau dibagikan, tetapi **tidak bisa diunggah ke Play Store**. Untuk Play Store, dibutuhkan keystore rilis dan akun developer Play (biaya sekali bayar).
+- Tombol Kembali di Android berpindah antar layar di dalam game, bukan langsung keluar.
+
+## Versi Android (PWA)
 
 **Pasang langsung (PWA):** buka situs lewat Chrome di Android, lalu menu ⋮ → **Instal aplikasi** / **Tambahkan ke layar utama**. Di dalam game ada juga tombol **📲 Pasang di Android** di menu samping (muncul otomatis jika perangkat mendukung). Aplikasi terbuka layar penuh tanpa bilah alamat.
 
