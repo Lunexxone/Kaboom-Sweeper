@@ -78,7 +78,8 @@ body{font-family:'Inter',sans-serif;background:radial-gradient(circle at center,
 *{-webkit-tap-highlight-color:transparent}
 body{padding-top:76px!important;display:flex;justify-content:center;align-items:flex-start}
 .hidden{display:none!important}
-body{overscroll-behavior-y:contain}
+html,body{overscroll-behavior:none}
+.grid-wrapper,.drawer,.overflow-y-auto{overscroll-behavior:contain}
 .hd-button.primary{background:#86efac;font-size:1.4rem;padding:16px 20px;font-weight:900}
 .topbar{position:fixed;top:0;left:0;right:0;height:56px;z-index:41;display:flex;align-items:center;gap:8px;padding:0 10px;background:linear-gradient(90deg,#000080,#1084d0);box-shadow:0 3px 8px rgba(0,0,0,.4)}
 .topbar button{background:var(--bg);color:#000;border:1px solid var(--dark);border-radius:2px;box-shadow:inset 2px 2px 0 rgba(255,255,255,.9),inset -2px -2px 0 rgba(0,0,0,.6);font-size:1.4rem;padding:4px 12px;cursor:pointer;line-height:1.2}
@@ -253,7 +254,7 @@ body{overscroll-behavior-y:contain}
         <div id="timer" class="digital-display">000</div>
       </div>
       <div class="grid-wrapper rounded"><div id="board" class="mine-grid"></div></div>
-      <p class="text-sm text-gray-600 text-center">HP: ketuk kotak, lalu pilih ⛏️ Gali atau 🚩 Bendera. Komputer: klik kiri = gali, klik kanan = bendera. Ketuk/klik angka yang benderanya sudah pas = buka tetangganya.</p>
+
     </div>
   </div>
 </div>
@@ -380,6 +381,17 @@ const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__f
 const state = { currentUser: null, isAuthReady: false, stats: null, authError: null, offline: false };
 const $ = id => document.getElementById(id);
 const USER_RE = /^[A-Za-z0-9_]{3,20}$/;
+// Penyimpanan aman: di iframe sandbox localStorage bisa melempar SecurityError, maka dipakai memori sebagai cadangan
+const store = (() => {
+  const mem = new Map(); let ls = null;
+  try { ls = window.localStorage; ls.setItem('_t', '1'); ls.removeItem('_t'); } catch (e) { ls = null; }
+  return {
+    get: k => { try { if (ls) return ls.getItem(k); } catch (e) {} return mem.has(k) ? mem.get(k) : null; },
+    set: (k, v) => { try { if (ls) { ls.setItem(k, v); return; } } catch (e) {} mem.set(k, String(v)); },
+    remove: k => { try { if (ls) ls.removeItem(k); } catch (e) {} mem.delete(k); }
+  };
+})();
+const embedded = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
 let db, auth;
 
 const usersCol = () => ['artifacts', appId, 'public', 'data', 'users'];
@@ -403,13 +415,13 @@ async function restoreSession() {
       if (s.exists()) { state.currentUser = s.data().username; await loadStats(); app.navigate('dash'); return; }
     } catch (e) { console.error(e); }
   }
-  if (localStorage.getItem('kaboom_offline') === '1') app.playOffline();
+  if (store.get('kaboom_offline') === '1') app.playOffline();
 }
 
 // ---- Statistik & streak ----
 const emptyStats = () => ({ played: 0, won: 0, streak: 0, bestStreak: 0, lastDay: '', best: {} });
 async function loadStats() {
-  if (state.offline) { try { state.stats = { ...emptyStats(), ...JSON.parse(localStorage.getItem('kaboom_local_stats') || '{}') }; } catch (e) { state.stats = emptyStats(); } return; }
+  if (state.offline) { try { state.stats = { ...emptyStats(), ...JSON.parse(store.get('kaboom_local_stats') || '{}') }; } catch (e) { state.stats = emptyStats(); } return; }
   try {
     const s = await getDoc(doc(db, ...statsCol(), state.currentUser.toLowerCase()));
     state.stats = { ...emptyStats(), ...(s.exists() ? s.data() : {}) };
@@ -426,7 +438,7 @@ async function recordResult(win, level, time) {
     if (s.lastDay !== today) { s.streak = s.lastDay === dayKey(y) ? s.streak + 1 : 1; s.lastDay = today; s.bestStreak = Math.max(s.bestStreak, s.streak); }
   }
   state.stats = s;
-  if (state.offline) { try { localStorage.setItem('kaboom_local_stats', JSON.stringify(s)); } catch (e) {} return; }
+  if (state.offline) { try { store.set('kaboom_local_stats', JSON.stringify(s)); } catch (e) {} return; }
   try {
     await setDoc(doc(db, ...statsCol(), state.currentUser.toLowerCase()), { username: state.currentUser, played: s.played, won: s.won, streak: s.streak, bestStreak: s.bestStreak, lastDay: s.lastDay, best: s.best });
   } catch (e) { console.error(e); }
@@ -434,16 +446,16 @@ async function recordResult(win, level, time) {
 async function submitChallenge(time) {
   const mode = app.game.mode, ci = challengeInfoApp(mode);
   if (mode === 'duel') { // duel offline: papan sama lewat kode, bandingkan waktu dengan teman
-    const h = JSON.parse(localStorage.getItem('kaboom_duels') || '[]'), old = h.find(x => x.code === app.duelCode);
+    const h = JSON.parse(store.get('kaboom_duels') || '[]'), old = h.find(x => x.code === app.duelCode);
     if (!old) h.unshift({ code: app.duelCode, time, date: dayKey() }); else if (time < old.time) old.time = time;
-    localStorage.setItem('kaboom_duels', JSON.stringify(h.slice(0, 30)));
+    store.set('kaboom_duels', JSON.stringify(h.slice(0, 30)));
     app.showAlert(`SELESAI!\nKode ${app.duelCode}\nWaktu Anda: ${time} detik.\n\nBagikan waktumu ke temanmu dan bandingkan!`, "⚔️ DUEL");
     return;
   }
   if (state.offline) {
-    const k = 'kaboom_local_ch', m = JSON.parse(localStorage.getItem(k) || '{}');
+    const k = 'kaboom_local_ch', m = JSON.parse(store.get(k) || '{}');
     if (!m[ci.key]) m[ci.key] = time;
-    localStorage.setItem(k, JSON.stringify(m));
+    store.set(k, JSON.stringify(m));
     app.showAlert(`MISI SELESAI!\nWaktu Anda: ${time} detik.\n\nMode offline: skor tersimpan di perangkat ini.`, "🎉 MENANG!");
     return;
   }
@@ -476,7 +488,9 @@ function authHelp() {
   if (c === 'auth/unauthorized-domain') return `Domain ${location.hostname} belum ditambahkan ke Authorized domains di Firebase.`;
   if (c === 'auth/network-request-failed') return "Tidak ada koneksi internet, atau Firebase terblokir di jaringan ini.";
   if (c === 'auth/invalid-api-key' || c === 'auth/api-key-not-valid.-please-pass-a-valid-api-key.') return "API key Firebase tidak valid. Periksa firebaseConfig di index.html.";
-  return 'Gagal terhubung ke Firebase' + (c ? ` (${c})` : '') + '. Coba muat ulang halaman.';
+  const emb = embedded ? '\n\nGame sedang dibuka di dalam situs lain (embed). Buka lewat tab baru agar login berfungsi.' : '';
+  if (c && /referer|blocked|permission-denied|api-key|requests-to/.test(c)) return 'API key Firebase ditolak oleh pembatasan di Google Cloud (' + c + '). Periksa Credentials: bagian Websites harus memuat alamat tempat game dibuka, dan API restrictions harus mencakup Identity Toolkit API dan Token Service API.' + emb;
+  return 'Gagal terhubung ke Firebase' + (c ? ` (${c})` : '') + '. Coba muat ulang halaman.' + emb;
 }
 async function ensureReady() {
   await Promise.race([booting, new Promise(r => setTimeout(r, 12000))]);
@@ -543,7 +557,7 @@ window.app = {
     app.showAlert('Fitur ini segera hadir!', 'Segera');
   },
   playOffline() {
-    state.offline = true; state.currentUser = 'Tamu'; localStorage.setItem('kaboom_offline', '1'); loadStats().then(() => app.navigate('dash'));
+    state.offline = true; state.currentUser = 'Tamu'; store.set('kaboom_offline', '1'); loadStats().then(() => app.navigate('dash'));
   },
   shareText(text) {
     if (navigator.share) navigator.share({ text }).catch(() => {});
@@ -564,12 +578,12 @@ window.app = {
   },
   renderDuel() {
     $('duel-code-box').classList.toggle('hidden', !app.duelCreated);
-    const h = JSON.parse(localStorage.getItem('kaboom_duels') || '[]');
+    const h = JSON.parse(store.get('kaboom_duels') || '[]');
     $('duel-history').innerHTML = h.length ? h.slice(0, 10).map(x => `<div class="flex items-center justify-between gap-2 bg-white border border-gray-400 p-2 text-sm"><span class="font-bold truncate">${esc(x.code)}</span><span class="font-digital text-lg text-blue-800">${Number(x.time)}s</span><button class="hd-button px-2 py-1 text-xs" onclick="app.duelShareResult('${esc(x.code)}',${Number(x.time)})">Bagikan</button></div>`).join('') : '<p class="text-sm text-gray-500">Belum ada duel.</p>';
   },
   // --- Mode belajar ---
   learnIdx: 0, learn: null,
-  learnDone() { try { return JSON.parse(localStorage.getItem('kaboom_learn') || '[]'); } catch (e) { return []; } },
+  learnDone() { try { return JSON.parse(store.get('kaboom_learn') || '[]'); } catch (e) { return []; } },
   renderLearn() {
     $('learn-title').innerText = 'BELAJAR'; $('learn-play').classList.add('hidden'); $('learn-list').classList.remove('hidden');
     const d = app.learnDone();
@@ -624,7 +638,7 @@ window.app = {
     app.learnMsg('', false); app.learnRender();
     if (s.cells.every(y => y.mine ? y.flag : y.rev)) {
       s.over = true;
-      const d = app.learnDone(); if (!d.includes(app.learnIdx)) { d.push(app.learnIdx); localStorage.setItem('kaboom_learn', JSON.stringify(d)); }
+      const d = app.learnDone(); if (!d.includes(app.learnIdx)) { d.push(app.learnIdx); store.set('kaboom_learn', JSON.stringify(d)); }
       app.learnMsg('✅ ' + LESSONS[app.learnIdx].done, false);
       $('learn-next').innerText = app.learnIdx < LESSONS.length - 1 ? 'Lanjut ▶' : 'Selesai 🎓'; $('learn-next').classList.remove('hidden');
       confetti();
@@ -654,7 +668,7 @@ window.app = {
     document.querySelectorAll('#dash-levels button').forEach(el => el.classList.toggle('chip-on', el.dataset.l === app.dashLevel));
     ['daily', 'weekly'].forEach(async type => {
       const el = $('dash-' + type + '-st'); el.innerText = '…';
-      if (state.offline) { const v = JSON.parse(localStorage.getItem('kaboom_local_ch') || '{}')[challengeInfoApp(type).key]; el.innerText = v ? `✔ Selesai · ${v} dtk` : 'Belum diselesaikan'; return; }
+      if (state.offline) { const v = JSON.parse(store.get('kaboom_local_ch') || '{}')[challengeInfoApp(type).key]; el.innerText = v ? `✔ Selesai · ${v} dtk` : 'Belum diselesaikan'; return; }
       try {
         const d = await getDoc(doc(db, ...chCol(), `${challengeInfoApp(type).key}_${u.toLowerCase()}`));
         el.innerText = d.exists() ? `✔ Selesai · ${d.data().time} dtk` : 'Belum diselesaikan';
@@ -717,7 +731,7 @@ window.app = {
 
   logout() {
     if (!state.offline && auth && auth.currentUser && state.currentUser) deleteDoc(doc(db, ...sessCol(), auth.currentUser.uid)).catch(() => {});
-    localStorage.removeItem('kaboom_offline');
+    store.remove('kaboom_offline');
     state.currentUser = null; state.stats = null; state.offline = false; app.game.closeMenu(); app.game.stopTimer(); app.game.isInitialized = false; app.navigate('home'); },
 
   async loadLeaderboard() {
@@ -1007,7 +1021,7 @@ app.installApp = async () => {
   app.toggleMenu(false); deferredInstall.prompt(); await deferredInstall.userChoice;
   deferredInstall = null; $('drawer-install').style.display = 'none';
 };
-if ('serviceWorker' in navigator && location.protocol.startsWith('http')) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+if (location.protocol.startsWith('http')) addEventListener('load', () => { try { navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) { /* embed/sandbox: service worker tidak tersedia */ } });
 
 async function bootFirebase() {
   try {
@@ -1023,6 +1037,25 @@ async function bootFirebase() {
   } catch (e) { console.error('Firebase init failed:', e); return; }
   await initAuth(); await restoreSession();
 }
+if (embedded) { // dibuka di dalam situs lain: sarankan tab baru
+  const n = document.createElement('div');
+  n.style.cssText = 'position:fixed;top:56px;left:0;right:0;z-index:40;background:#facc15;color:#000;font:700 12px Inter,sans-serif;text-align:center;padding:6px;cursor:pointer';
+  n.textContent = '🔗 Untuk login & leaderboard, ketuk di sini untuk membuka di tab baru';
+  n.onclick = () => window.open(location.href, '_blank');
+  document.body.appendChild(n); document.body.style.paddingTop = '108px';
+}
+// Cegah tarik-ke-bawah yang memuat ulang halaman (cadangan untuk browser yang mengabaikan overscroll-behavior)
+(() => {
+  let sx = 0, sy = 0;
+  document.addEventListener('touchstart', e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+  document.addEventListener('touchmove', e => {
+    const dy = e.touches[0].clientY - sy, dx = e.touches[0].clientX - sx;
+    if (dy > 0 && Math.abs(dy) > Math.abs(dx) && document.scrollingElement.scrollTop <= 0) {
+      const sc = e.target.closest && e.target.closest('.grid-wrapper,.drawer,.overflow-y-auto');
+      if ((!sc || sc.scrollTop <= 0) && e.cancelable) e.preventDefault();
+    }
+  }, { passive: false });
+})();
 const booting = bootFirebase().catch(e => console.error(e));
 </script>
 </body>

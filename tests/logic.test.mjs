@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeRng, dayKey, weekKey, buildMines, challengeInfo, levelFromDuelCode, LESSONS } from '../logic.js';
+import logic from './load-logic.mjs';
+const { makeRng, dayKey, weekKey, buildMines, challengeInfo, levelFromDuelCode, LESSONS } = logic;
 
 test('makeRng: seed sama menghasilkan urutan sama, seed beda berbeda', () => {
   const a = makeRng('d_2026-12-08#kaboom'), b = makeRng('d_2026-12-08#kaboom'), c = makeRng('d_2026-12-09#kaboom');
