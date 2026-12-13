@@ -1,0 +1,8 @@
+{
+  "appId": "com.lunexxone.kaboomsweeper",
+  "appName": "Kaboom Sweeper",
+  "webDir": "www",
+  "backgroundColor": "#2b5876",
+  "server": { "androidScheme": "https" },
+  "android": { "backgroundColor": "#2b5876" }
+}
